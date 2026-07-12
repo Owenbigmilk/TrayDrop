@@ -19,11 +19,15 @@ namespace TrayDrop.Views
         private bool _isLoading;
         private bool _isInitialized;
         private readonly AppWindow _appWindow;
+        private readonly nint _windowHandle;
+        private readonly SubclassProc _subclassProc;
         private bool _entranceAnimationPlayed;
 
         private const uint SpiGetWorkArea = 0x0030;
-        private const int MinimumWindowWidth = 460;
+        private const int MinimumWindowWidth = 520;
         private const int MinimumWindowHeight = 640;
+        private const int WmGetMinMaxInfo = 0x0024;
+        private static readonly nuint SettingsSubclassId = 3;
 
         public SettingsWindow(AppSettingsService settingsService)
         {
@@ -32,13 +36,18 @@ namespace TrayDrop.Views
             InitializeComponent();
             _isInitialized = true;
             Title = "设置";
-            var windowHandle = WindowNative.GetWindowHandle(this);
-            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(windowHandle);
+            _windowHandle = WindowNative.GetWindowHandle(this);
+            var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+            _subclassProc = WindowSubclassProc;
+            SetWindowSubclass(_windowHandle, _subclassProc, SettingsSubclassId, 0);
             RestoreWindowBounds(_settingsService.Current);
-            _appWindow.Changed += OnAppWindowChanged;
             LoadSettings(_settingsService.Current);
-            Closed += (_, _) => SaveWindowBounds();
+            Closed += (_, _) =>
+            {
+                RemoveWindowSubclass(_windowHandle, _subclassProc, SettingsSubclassId);
+                SaveWindowBounds();
+            };
         }
 
         private void LoadSettings(AppSettings settings)
@@ -178,28 +187,31 @@ namespace TrayDrop.Views
                 : settings.SettingsWindowTop;
 
             _appWindow.MoveAndResize(new RectInt32(left, top, width, height));
-        }
-
-        private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
-        {
-            if (!args.DidSizeChange ||
-                (sender.Size.Width >= MinimumWindowWidth && sender.Size.Height >= MinimumWindowHeight))
+            if (settings.SettingsWindowLeft != left ||
+                settings.SettingsWindowTop != top ||
+                settings.SettingsWindowWidth != width ||
+                settings.SettingsWindowHeight != height)
             {
-                return;
+                SaveWindowBounds(left, top, width, height);
             }
-
-            sender.Resize(new SizeInt32(
-                Math.Max(MinimumWindowWidth, sender.Size.Width),
-                Math.Max(MinimumWindowHeight, sender.Size.Height)));
         }
 
         private void SaveWindowBounds()
         {
+            SaveWindowBounds(
+                _appWindow.Position.X,
+                _appWindow.Position.Y,
+                Math.Max(MinimumWindowWidth, _appWindow.Size.Width),
+                Math.Max(MinimumWindowHeight, _appWindow.Size.Height));
+        }
+
+        private void SaveWindowBounds(int left, int top, int width, int height)
+        {
             var updated = _settingsService.Current.Clone();
-            updated.SettingsWindowLeft = _appWindow.Position.X;
-            updated.SettingsWindowTop = _appWindow.Position.Y;
-            updated.SettingsWindowWidth = _appWindow.Size.Width;
-            updated.SettingsWindowHeight = _appWindow.Size.Height;
+            updated.SettingsWindowLeft = left;
+            updated.SettingsWindowTop = top;
+            updated.SettingsWindowWidth = Math.Max(MinimumWindowWidth, width);
+            updated.SettingsWindowHeight = Math.Max(MinimumWindowHeight, height);
             _settingsService.Save(updated);
         }
 
@@ -253,6 +265,36 @@ namespace TrayDrop.Views
             return new NativeRect { Left = 0, Top = 0, Right = 1280, Bottom = 720 };
         }
 
+        private nint WindowSubclassProc(
+            nint hWnd,
+            uint message,
+            nuint wParam,
+            nint lParam,
+            nuint subclassId,
+            nuint refData)
+        {
+            if (message == WmGetMinMaxInfo)
+            {
+                ApplyMinimumTrackSize(lParam);
+            }
+
+            return DefSubclassProc(hWnd, message, wParam, lParam);
+        }
+
+        private void ApplyMinimumTrackSize(nint lParam)
+        {
+            var minMaxInfo = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            minMaxInfo.MinimumTrackSize.X = EffectivePixelsToPhysicalPixels(MinimumWindowWidth);
+            minMaxInfo.MinimumTrackSize.Y = EffectivePixelsToPhysicalPixels(MinimumWindowHeight);
+            Marshal.StructureToPtr(minMaxInfo, lParam, false);
+        }
+
+        private int EffectivePixelsToPhysicalPixels(int effectivePixels)
+        {
+            var dpi = GetDpiForWindow(_windowHandle);
+            return (int)Math.Ceiling(effectivePixels * (dpi / 96.0));
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         private struct NativeRect
         {
@@ -264,11 +306,59 @@ namespace TrayDrop.Views
             public int Height => Bottom - Top;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativePoint
+        {
+            public int X;
+            public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MinMaxInfo
+        {
+            public NativePoint Reserved;
+            public NativePoint MaxSize;
+            public NativePoint MaxPosition;
+            public NativePoint MinimumTrackSize;
+            public NativePoint MaximumTrackSize;
+        }
+
+        private delegate nint SubclassProc(
+            nint hWnd,
+            uint message,
+            nuint wParam,
+            nint lParam,
+            nuint subclassId,
+            nuint refData);
+
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SystemParametersInfo(
             uint uiAction,
             uint uiParam,
             out NativeRect pvParam,
             uint fWinIni);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(nint hWnd);
+
+        [DllImport("comctl32.dll", SetLastError = true)]
+        private static extern bool SetWindowSubclass(
+            nint hWnd,
+            SubclassProc pfnSubclass,
+            nuint uIdSubclass,
+            nuint dwRefData);
+
+        [DllImport("comctl32.dll", SetLastError = true)]
+        private static extern bool RemoveWindowSubclass(
+            nint hWnd,
+            SubclassProc pfnSubclass,
+            nuint uIdSubclass);
+
+        [DllImport("comctl32.dll", SetLastError = true)]
+        private static extern nint DefSubclassProc(
+            nint hWnd,
+            uint uMsg,
+            nuint wParam,
+            nint lParam);
     }
 }

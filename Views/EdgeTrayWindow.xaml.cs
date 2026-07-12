@@ -42,7 +42,6 @@ namespace TrayDrop.Views
         private const int SmCxScreen = 0;
         private const int SmCyScreen = 1;
         private const int WmNcHitTest = 0x0084;
-        private const int WmSize = 0x0005;
         private const int WmGetMinMaxInfo = 0x0024;
         private const int WmEnterSizeMove = 0x0231;
         private const int WmExitSizeMove = 0x0232;
@@ -473,7 +472,6 @@ namespace TrayDrop.Views
             CollapsedHandle.Opacity = DefaultCollapsedHandleOpacity;
 
             _appWindow.MoveAndResize(GetCollapsedBounds());
-            ApplyWindowRegion(GetCollapsedBounds().Width, GetCollapsedBounds().Height, expanded: false);
             ShowNormalState();
         }
 
@@ -492,7 +490,6 @@ namespace TrayDrop.Views
             ExpandedPanel.Opacity = 1;
             ExpandedPanel.CornerRadius = new CornerRadius(ExpandedPanelCornerRadius);
             CollapsedHandle.Opacity = 0;
-            ApplyWindowRegion(_appWindow.Size.Width, _appWindow.Size.Height, expanded: true);
             UpdateItemsView();
         }
 
@@ -1199,16 +1196,6 @@ namespace TrayDrop.Views
             nuint subclassId,
             nuint refData)
         {
-            if (message == WmSize)
-            {
-                var width = unchecked((ushort)((long)lParam & 0xFFFF));
-                var height = unchecked((ushort)(((long)lParam >> 16) & 0xFFFF));
-                if (width > 0 && height > 0)
-                {
-                    ApplyWindowRegion(width, height, _surfaceState != SurfaceState.Collapsed);
-                }
-            }
-
             if (message == WmNcHitTest && _isExpanded)
             {
                 var hitTest = HitTestResizeBorder(lParam);
@@ -1238,24 +1225,6 @@ namespace TrayDrop.Views
             }
 
             return DefSubclassProc(hWnd, message, wParam, lParam);
-        }
-
-        private void ApplyWindowRegion(int width, int height, bool expanded)
-        {
-            var radius = expanded
-                ? Math.Max(1, (int)Math.Round(
-                    ExpandedPanelCornerRadius * (GetDpiForWindow(_windowHandle) / 96.0)))
-                : Math.Max(1, GetCollapsedHitThickness(GetCollapsedVisibleThickness()) / 2);
-            var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
-            if (region == 0)
-            {
-                return;
-            }
-
-            if (SetWindowRgn(_windowHandle, region, true) == 0)
-            {
-                DeleteObject(region);
-            }
         }
 
         private nint HitTestResizeBorder(nint lParam)
@@ -1374,24 +1343,6 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
         private static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
-
-        [DllImport("gdi32.dll", SetLastError = true)]
-        private static extern nint CreateRoundRectRgn(
-            int left,
-            int top,
-            int right,
-            int bottom,
-            int widthEllipse,
-            int heightEllipse);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern int SetWindowRgn(nint hWnd, nint hRgn, bool redraw);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetDpiForWindow(nint hWnd);
-
-        [DllImport("gdi32.dll", SetLastError = true)]
-        private static extern bool DeleteObject(nint hObject);
 
         [DllImport("comctl32.dll", SetLastError = true)]
         private static extern bool SetWindowSubclass(

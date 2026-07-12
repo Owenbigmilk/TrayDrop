@@ -15,7 +15,7 @@
 
     <Grid
         x:Name="SettingsContent"
-        MinWidth="460"
+        MinWidth="520"
         MinHeight="640"
         Loaded="OnSettingsContentLoaded">
     <ScrollViewer
