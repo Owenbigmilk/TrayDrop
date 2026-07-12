@@ -20,6 +20,9 @@ namespace TrayDrop.Services
         public event EventHandler? TrayFlyoutClosed;
         public event EventHandler? ExternalDragStarted;
         public event EventHandler? ExternalDragEnded;
+        public event EventHandler? InternalReorderStarted;
+        public event EventHandler? InternalReorderEnded;
+        public event EventHandler? SettingsRequested;
 
         public void Show()
         {
@@ -43,6 +46,12 @@ namespace TrayDrop.Services
                     ExternalDragStarted?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.ExternalDragEnded += (_, _) =>
                     ExternalDragEnded?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.InternalReorderStarted += (_, _) =>
+                    InternalReorderStarted?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.InternalReorderEnded += (_, _) =>
+                    InternalReorderEnded?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.SettingsRequested += (_, _) =>
+                    SettingsRequested?.Invoke(this, EventArgs.Empty);
             }
 
             _edgeTrayWindow.ShowSurface();

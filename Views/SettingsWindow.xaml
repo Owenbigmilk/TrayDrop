@@ -54,7 +54,7 @@
                     <TextBlock Text="长度" />
                     <Slider
                         x:Name="LengthSlider"
-                        Minimum="80"
+                        Minimum="60"
                         Maximum="260"
                         StepFrequency="1"
                         ValueChanged="OnSettingChanged" />
@@ -64,8 +64,8 @@
                     <TextBlock Text="厚度" />
                     <Slider
                         x:Name="ThicknessSlider"
-                        Minimum="8"
-                        Maximum="24"
+                        Minimum="3"
+                        Maximum="32"
                         StepFrequency="1"
                         ValueChanged="OnSettingChanged" />
                 </StackPanel>
@@ -74,7 +74,7 @@
                     <TextBlock Text="不透明度" />
                     <Slider
                         x:Name="OpacitySlider"
-                        Minimum="0.2"
+                        Minimum="0.12"
                         Maximum="1"
                         StepFrequency="0.01"
                         ValueChanged="OnSettingChanged" />

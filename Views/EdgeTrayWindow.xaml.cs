@@ -3,6 +3,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -33,7 +35,7 @@ namespace TrayDrop.Views
         private const int SmCxScreen = 0;
         private const int SmCyScreen = 1;
         private const int DwmwaWindowCornerPreference = 33;
-        private const int DwmwcpRound = 2;
+        private const int DwmwcpDoNotRound = 1;
         private const int WmNcHitTest = 0x0084;
         private const int WmGetMinMaxInfo = 0x0024;
         private const int WmEnterSizeMove = 0x0231;
@@ -61,6 +63,7 @@ namespace TrayDrop.Views
         private readonly AppWindow _appWindow;
         private readonly AppSettingsService _settingsService;
         private readonly ObservableCollection<TrayItem> _trayItems = new();
+        private readonly ObservableCollection<TrayItem> _visibleTrayItems = new();
         private readonly nint _windowHandle;
         private readonly DispatcherTimer _animationTimer;
         private readonly DispatcherTimer _dragLeaveTimer;
@@ -73,7 +76,9 @@ namespace TrayDrop.Views
         private bool _isExpanding;
         private bool _isExternalDragActive;
         private bool _isDraggingPositionHandle;
+        private bool _isInternalReorderInProgress;
         private string _sortMode = "Custom";
+        private string _filterMode = "All";
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
         private AppSettings _settings;
@@ -84,6 +89,9 @@ namespace TrayDrop.Views
         public event EventHandler? TrayFlyoutClosed;
         public event EventHandler? ExternalDragStarted;
         public event EventHandler? ExternalDragEnded;
+        public event EventHandler? InternalReorderStarted;
+        public event EventHandler? InternalReorderEnded;
+        public event EventHandler? SettingsRequested;
 
         public EdgeTrayWindow(AppSettingsService settingsService)
         {
@@ -92,7 +100,7 @@ namespace TrayDrop.Views
             _settings = _settingsService.Current.Clone();
             _expandedWidth = _settings.PanelWidth;
             _expandedHeight = _settings.PanelHeight;
-            TrayItemsList.ItemsSource = _trayItems;
+            TrayItemsList.ItemsSource = _visibleTrayItems;
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(null);
@@ -103,9 +111,8 @@ namespace TrayDrop.Views
 
             ConfigurePresenter();
             HideFromTaskbar();
-            SetRoundedCorners();
-            ApplySettingsToVisuals();
-            MoveToCollapsedBounds();
+            DisableWindowCornerFrame();
+            ApplyCollapsedHandleVisualState(moveWindow: true);
             SetAlwaysOnTop();
 
             _subclassProc = WindowSubclassProc;
@@ -171,7 +178,7 @@ namespace TrayDrop.Views
                 return;
             }
 
-            if (_isExpanded)
+            if (_isExpanded && !_isInternalReorderInProgress && !_isDraggingPositionHandle)
             {
                 _expandedWidth = Math.Max(MinExpandedWidth, _appWindow.Size.Width);
                 _expandedHeight = Math.Max(MinExpandedHeight, _appWindow.Size.Height);
@@ -193,6 +200,8 @@ namespace TrayDrop.Views
             {
                 _isExpanded = true;
                 ExpandedPanel.Visibility = Visibility.Visible;
+                ExpandedPanel.Opacity = 0;
+                SurfaceRoot.Opacity = 1;
             }
 
             _animationTimer.Start();
@@ -229,7 +238,7 @@ namespace TrayDrop.Views
                 }
                 else
                 {
-                    EnsureCollapsedVisualState();
+                    ApplyCollapsedHandleVisualState(moveWindow: true);
                 }
             }
         }
@@ -300,12 +309,12 @@ namespace TrayDrop.Views
 
         private int GetCollapsedVisibleLength()
         {
-            return (int)Math.Round(Math.Clamp(_settings.IndicatorLength, 80, 260));
+            return (int)Math.Round(Math.Clamp(_settings.IndicatorLength, 60, 260));
         }
 
         private int GetCollapsedVisibleThickness()
         {
-            return (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 8, 24));
+            return (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 3, 32));
         }
 
         private static int ClampToScreen(int value, int max)
@@ -336,6 +345,31 @@ namespace TrayDrop.Views
                 : VerticalAlignment.Center;
         }
 
+        private void ApplyCollapsedHandleVisualState(bool moveWindow)
+        {
+            _animationTimer?.Stop();
+            _isExpanded = false;
+            _isExpanding = false;
+            _isExternalDragActive = false;
+            ApplySettingsToVisuals();
+
+            SurfaceRoot.Opacity = 1;
+            ExpandedPanel.Opacity = 0;
+            ExpandedPanel.Visibility = Visibility.Collapsed;
+            ExpandedPanel.CornerRadius = new CornerRadius(28);
+            DropStateTint.Opacity = 0;
+            CollapsedHandle.Visibility = Visibility.Visible;
+            CollapsedHandle.CornerRadius = new CornerRadius(Math.Max(2, GetCollapsedVisibleThickness() / 2.0));
+            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
+
+            if (moveWindow)
+            {
+                _appWindow.MoveAndResize(GetCollapsedBounds());
+            }
+
+            ShowNormalState();
+        }
+
         private void OnSettingsChanged(object? sender, AppSettings settings)
         {
             _settings = settings.Clone();
@@ -348,7 +382,7 @@ namespace TrayDrop.Views
             }
             else
             {
-                MoveToCollapsedBounds();
+                ApplyCollapsedHandleVisualState(moveWindow: true);
             }
         }
 
@@ -398,9 +432,9 @@ namespace TrayDrop.Views
             SetWindowLongPtr(_windowHandle, GwlExStyle, new nint(extendedStyle));
         }
 
-        private void SetRoundedCorners()
+        private void DisableWindowCornerFrame()
         {
-            var cornerPreference = DwmwcpRound;
+            var cornerPreference = DwmwcpDoNotRound;
             DwmSetWindowAttribute(
                 _windowHandle,
                 DwmwaWindowCornerPreference,
@@ -454,7 +488,9 @@ namespace TrayDrop.Views
 
             var updated = _settings.Clone();
             updated.IndicatorOffset = Math.Clamp(offset, 0, 1);
-            _settingsService.Save(updated);
+            _settings = updated;
+            _appWindow.MoveAndResize(_isExpanded ? GetExpandedBounds() : GetCollapsedBounds());
+            EnsureExpandedVisualState();
             e.Handled = true;
         }
 
@@ -467,11 +503,19 @@ namespace TrayDrop.Views
 
             _isDraggingPositionHandle = false;
             PositionHandle.ReleasePointerCapture(e.Pointer);
+            _settingsService.Save(_settings);
+            EnsureExpandedVisualState();
             e.Handled = true;
         }
 
         private void OnExternalDragEnter(object sender, DragEventArgs e)
         {
+            if (_isInternalReorderInProgress)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (!HasStorageItems(e))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
@@ -494,6 +538,12 @@ namespace TrayDrop.Views
 
         private void OnExternalDragOver(object sender, DragEventArgs e)
         {
+            if (_isInternalReorderInProgress)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (!HasStorageItems(e))
             {
                 e.AcceptedOperation = DataPackageOperation.None;
@@ -507,12 +557,24 @@ namespace TrayDrop.Views
 
         private void OnExternalDragLeave(object sender, DragEventArgs e)
         {
+            if (_isInternalReorderInProgress)
+            {
+                e.Handled = true;
+                return;
+            }
+
             _dragLeaveTimer.Stop();
             _dragLeaveTimer.Start();
         }
 
         private async void OnExternalDrop(object sender, DragEventArgs e)
         {
+            if (_isInternalReorderInProgress)
+            {
+                e.Handled = true;
+                return;
+            }
+
             _dragLeaveTimer.Stop();
 
             if (HasStorageItems(e))
@@ -599,6 +661,10 @@ namespace TrayDrop.Views
             _dragLeaveTimer.Stop();
             ShowNormalState();
             EndExternalDrag();
+            if (!_isExpanded)
+            {
+                ApplyCollapsedHandleVisualState(moveWindow: true);
+            }
         }
 
         private void EndExternalDrag()
@@ -646,9 +712,13 @@ namespace TrayDrop.Views
 
         private void UpdateItemsView()
         {
+            RefreshVisibleItems();
             var hasItems = _trayItems.Count > 0;
             EmptyStateContainer.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
             ItemsContainer.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+            FilterStatusChip.Visibility = _filterMode == "All" || !hasItems
+                ? Visibility.Collapsed
+                : Visibility.Visible;
         }
 
         private void OnClearItemsClicked(object sender, RoutedEventArgs e)
@@ -702,6 +772,18 @@ namespace TrayDrop.Views
         private void OnTrayItemsDragStarting(object sender, DragItemsStartingEventArgs e)
         {
             _sortMode = "Custom";
+            _isInternalReorderInProgress = true;
+            _dragLeaveTimer.Stop();
+            EndExternalDrag();
+            ShowNormalState();
+            InternalReorderStarted?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void OnTrayItemsDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+        {
+            CommitVisibleOrderToMaster();
+            _isInternalReorderInProgress = false;
+            InternalReorderEnded?.Invoke(this, EventArgs.Empty);
         }
 
         private TrayItem? GetItemFromSender(object sender)
@@ -731,6 +813,12 @@ namespace TrayDrop.Views
             ReplaceItems(_trayItems.OrderBy(item => item.AddedAt).ToList());
         }
 
+        private void OnAlphabeticalClicked(object sender, RoutedEventArgs e)
+        {
+            _sortMode = "Alphabetical";
+            ReplaceItems(_trayItems.OrderBy(item => item, TrayItemNameComparer.Instance).ToList());
+        }
+
         private void OnGroupByTypeClicked(object sender, RoutedEventArgs e)
         {
             _sortMode = "Type";
@@ -757,6 +845,10 @@ namespace TrayDrop.Views
                     .ThenByDescending(item => item.AddedAt)
                     .ToList());
             }
+            else if (_sortMode == "Alphabetical")
+            {
+                ReplaceItems(_trayItems.OrderBy(item => item, TrayItemNameComparer.Instance).ToList());
+            }
         }
 
         private void ReplaceItems(System.Collections.Generic.IReadOnlyList<TrayItem> orderedItems)
@@ -766,24 +858,160 @@ namespace TrayDrop.Views
             {
                 _trayItems.Add(item);
             }
+
+            RefreshVisibleItems();
+        }
+
+        private void OnFilterClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: string filter })
+            {
+                _filterMode = filter;
+                UpdateFilterStatus();
+                UpdateItemsView();
+            }
+        }
+
+        private void OnClearFilterClicked(object sender, RoutedEventArgs e)
+        {
+            _filterMode = "All";
+            UpdateFilterStatus();
+            UpdateItemsView();
+        }
+
+        private void UpdateFilterStatus()
+        {
+            FilterStatusText.Text = $"当前筛选：{GetFilterDisplayName(_filterMode)}";
+        }
+
+        private void RefreshVisibleItems()
+        {
+            var visible = _trayItems.Where(MatchesCurrentFilter).ToList();
+            if (_visibleTrayItems.SequenceEqual(visible))
+            {
+                return;
+            }
+
+            _visibleTrayItems.Clear();
+            foreach (var item in visible)
+            {
+                _visibleTrayItems.Add(item);
+            }
+        }
+
+        private bool MatchesCurrentFilter(TrayItem item)
+        {
+            return _filterMode == "All" || GetItemCategory(item) == _filterMode;
+        }
+
+        private static string GetItemCategory(TrayItem item)
+        {
+            if (item.IsFolder)
+            {
+                return "Folder";
+            }
+
+            var extension = Path.GetExtension(item.SourcePath).ToLowerInvariant();
+            if (extension is ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".heic") return "Image";
+            if (extension == ".pdf") return "Pdf";
+            if (extension is ".doc" or ".docx" or ".xls" or ".xlsx" or ".ppt" or ".pptx" or ".txt" or ".rtf") return "Document";
+            if (extension is ".mp3" or ".wav" or ".flac" or ".aac" or ".m4a" or ".ogg") return "Audio";
+            if (extension is ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm") return "Video";
+            return "Other";
+        }
+
+        private static string GetFilterDisplayName(string filter)
+        {
+            return filter switch
+            {
+                "Image" => "图片",
+                "Pdf" => "PDF",
+                "Document" => "文档",
+                "Audio" => "音频",
+                "Video" => "视频",
+                "Folder" => "文件夹",
+                "Other" => "其他",
+                _ => "全部文件"
+            };
+        }
+
+        private void CommitVisibleOrderToMaster()
+        {
+            if (_filterMode == "All")
+            {
+                var ordered = _visibleTrayItems.ToList();
+                _trayItems.Clear();
+                foreach (var item in ordered)
+                {
+                    _trayItems.Add(item);
+                }
+                return;
+            }
+
+            var visibleQueue = new Queue<TrayItem>(_visibleTrayItems);
+            for (var index = 0; index < _trayItems.Count; index++)
+            {
+                if (MatchesCurrentFilter(_trayItems[index]) && visibleQueue.Count > 0)
+                {
+                    _trayItems[index] = visibleQueue.Dequeue();
+                }
+            }
+        }
+
+        private void OnSettingsClicked(object sender, RoutedEventArgs e)
+        {
+            SettingsRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void EnsureExpandedVisualState()
         {
+            _animationTimer.Stop();
+            _isExpanded = true;
+            SurfaceRoot.Opacity = 1;
             ExpandedPanel.Visibility = Visibility.Visible;
             ExpandedPanel.Opacity = 1;
             ExpandedPanel.CornerRadius = new CornerRadius(28);
+            ExpandedPanel.RenderTransform = null;
             CollapsedHandle.Opacity = 0;
+            CollapsedHandle.Visibility = Visibility.Visible;
             DropStateTint.Opacity = _isExternalDragActive ? DropStateTint.Opacity : 0;
         }
 
         private void EnsureCollapsedVisualState()
         {
-            ApplySettingsToVisuals();
-            ExpandedPanel.Opacity = 0;
-            ExpandedPanel.Visibility = Visibility.Collapsed;
-            ExpandedPanel.CornerRadius = new CornerRadius(7);
-            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
+            ApplyCollapsedHandleVisualState(moveWindow: true);
+        }
+
+        private sealed class TrayItemNameComparer : IComparer<TrayItem>
+        {
+            private static readonly CompareInfo ChineseCompareInfo =
+                CultureInfo.GetCultureInfo("zh-CN").CompareInfo;
+
+            public static TrayItemNameComparer Instance { get; } = new();
+
+            public int Compare(TrayItem? x, TrayItem? y)
+            {
+                if (ReferenceEquals(x, y)) return 0;
+                if (x is null) return -1;
+                if (y is null) return 1;
+
+                var xStartsWithNumber = StartsWithNumber(x.DisplayName);
+                var yStartsWithNumber = StartsWithNumber(y.DisplayName);
+                if (xStartsWithNumber != yStartsWithNumber)
+                {
+                    return xStartsWithNumber ? 1 : -1;
+                }
+
+                return ChineseCompareInfo.Compare(
+                    x.DisplayName,
+                    y.DisplayName,
+                    CompareOptions.IgnoreCase | CompareOptions.IgnoreWidth);
+            }
+
+            private static bool StartsWithNumber(string value)
+            {
+                return !string.IsNullOrWhiteSpace(value) && char.IsDigit(value.TrimStart()[0]);
+            }
         }
 
         private nint WindowSubclassProc(

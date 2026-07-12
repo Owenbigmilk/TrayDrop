@@ -31,8 +31,7 @@
 
         <Border
             x:Name="CollapsedHandle"
-            Margin="2"
-            CornerRadius="7"
+            CornerRadius="6"
             Background="{ThemeResource AccentFillColorDefaultBrush}"
             Opacity="0.56" />
 
@@ -40,7 +39,7 @@
             x:Name="ExpandedPanel"
             Padding="24,10,24,16"
             CornerRadius="28"
-            Background="{ThemeResource LayerFillColorDefaultBrush}"
+            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
             BorderThickness="0"
             Opacity="0"
             Visibility="Collapsed">
@@ -128,10 +127,29 @@
                                         FontFamily="Microsoft YaHei UI"
                                         Language="zh-CN" />
                                     <MenuFlyoutItem
+                                        Text="A 到 Z"
+                                        Click="OnAlphabeticalClicked"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN" />
+                                    <MenuFlyoutItem
                                         Text="按文件类型分组"
                                         Click="OnGroupByTypeClicked"
                                         FontFamily="Microsoft YaHei UI"
                                         Language="zh-CN" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutSubItem
+                                        Text="筛选文件类型"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN">
+                                        <MenuFlyoutItem Text="全部文件" Tag="All" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="图片" Tag="Image" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="PDF" Tag="Pdf" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="文档" Tag="Document" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="音频" Tag="Audio" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="视频" Tag="Video" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="文件夹" Tag="Folder" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        <MenuFlyoutItem Text="其他" Tag="Other" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                    </MenuFlyoutSubItem>
                                 </MenuFlyout>
                             </Button.Flyout>
                             <FontIcon FontSize="16" Glyph="&#xE700;" />
@@ -143,18 +161,8 @@
                         Grid.Column="2"
                         Style="{StaticResource TrayIconButtonStyle}"
                         HorizontalAlignment="Right"
-                        ToolTipService.ToolTip="设置">
-                        <Button.Flyout>
-                            <Flyout
-                                Placement="Bottom"
-                                Opened="OnTrayFlyoutOpened"
-                                Closed="OnTrayFlyoutClosed">
-                                <TextBlock
-                                    Margin="12"
-                                    Text="设置将在后续版本加入"
-                                    FontSize="13" />
-                            </Flyout>
-                        </Button.Flyout>
+                        ToolTipService.ToolTip="设置"
+                        Click="OnSettingsClicked">
                         <FontIcon FontSize="15" Glyph="&#xE713;" />
                     </Button>
                 </Grid>
@@ -207,12 +215,37 @@
                         Visibility="Collapsed"
                         RowSpacing="12">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
+                        <Border
+                            x:Name="FilterStatusChip"
+                            Grid.Row="0"
+                            Margin="0,0,0,10"
+                            Padding="12,7"
+                            CornerRadius="14"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            Visibility="Collapsed">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="FilterStatusText" FontSize="12" VerticalAlignment="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="清除筛选"
+                                    Padding="8,2"
+                                    FontSize="12"
+                                    Click="OnClearFilterClicked" />
+                            </Grid>
+                        </Border>
+
                         <ListView
                             x:Name="TrayItemsList"
+                            Grid.Row="1"
                             AllowDrop="True"
                             Background="Transparent"
                             BorderThickness="0"
@@ -224,7 +257,8 @@
                             SelectionMode="None"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                             ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                            DragItemsStarting="OnTrayItemsDragStarting">
+                            DragItemsStarting="OnTrayItemsDragStarting"
+                            DragItemsCompleted="OnTrayItemsDragCompleted">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
                                     <Setter Property="Padding" Value="0" />
@@ -316,6 +350,7 @@
                                                     Click="OnRemoveItemClicked"
                                                     AutomationProperties.Name="移除"
                                                     ToolTipService.ToolTip="移除"
+                                                    Foreground="#C42B1C"
                                                     VerticalAlignment="Center">
                                                     <FontIcon FontSize="12" Glyph="&#xE711;" />
                                                 </Button>
@@ -326,7 +361,7 @@
                         </ListView>
 
                         <Button
-                            Grid.Row="1"
+                            Grid.Row="2"
                             Content="清空"
                             HorizontalAlignment="Center"
                             Padding="24,8"
