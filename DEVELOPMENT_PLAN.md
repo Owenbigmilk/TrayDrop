@@ -612,6 +612,28 @@ Manual tests:
 - Confirm the tray remains open while a flyout is open.
 - Confirm the tray resumes auto-hide after the flyout closes and the pointer leaves.
 
+### Stage 3.5E: Unified Morphing Edge Surface
+
+Goal:
+
+- Replace the perceived two-window interaction with one continuous edge surface that morphs from handle to FileTray panel.
+
+Scope:
+
+- Use one `EdgeTrayWindow` for both collapsed handle and expanded tray states.
+- Animate the same window between collapsed and expanded bounds.
+- Fade the panel content in while the handle fades out.
+- Keep native WinUI flyouts for top-bar placeholders.
+- Suppress collapse while any tray flyout is open.
+- Preserve tray icon menu commands by mapping show/hide preview to expand/collapse.
+
+Manual tests:
+
+- Confirm the small right-edge handle expands into the FileTray panel as one object.
+- Confirm there is no separate preview window appearing beside the handle.
+- Confirm filter/sort flyout keeps the panel open for more than two seconds.
+- Confirm the panel collapses back to the edge handle after the pointer leaves.
+
 ### Stage 3.6: Smooth Indicator / Tray Transition Animation
 
 Goal:

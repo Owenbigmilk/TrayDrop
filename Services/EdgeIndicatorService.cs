@@ -5,11 +5,13 @@ namespace TrayDrop.Services
 {
     public sealed class EdgeIndicatorService : IDisposable
     {
-        private EdgeIndicatorWindow? _indicatorWindow;
+        private EdgeTrayWindow? _edgeTrayWindow;
         private bool _disposed;
 
-        public event EventHandler? IndicatorPointerEntered;
-        public event EventHandler? IndicatorPointerExited;
+        public event EventHandler? SurfacePointerEntered;
+        public event EventHandler? SurfacePointerExited;
+        public event EventHandler? TrayFlyoutOpened;
+        public event EventHandler? TrayFlyoutClosed;
 
         public void Show()
         {
@@ -18,16 +20,30 @@ namespace TrayDrop.Services
                 return;
             }
 
-            if (_indicatorWindow is null)
+            if (_edgeTrayWindow is null)
             {
-                _indicatorWindow = new EdgeIndicatorWindow();
-                _indicatorWindow.IndicatorPointerEntered += (_, _) =>
-                    IndicatorPointerEntered?.Invoke(this, EventArgs.Empty);
-                _indicatorWindow.IndicatorPointerExited += (_, _) =>
-                    IndicatorPointerExited?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow = new EdgeTrayWindow();
+                _edgeTrayWindow.SurfacePointerEntered += (_, _) =>
+                    SurfacePointerEntered?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.SurfacePointerExited += (_, _) =>
+                    SurfacePointerExited?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.TrayFlyoutOpened += (_, _) =>
+                    TrayFlyoutOpened?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.TrayFlyoutClosed += (_, _) =>
+                    TrayFlyoutClosed?.Invoke(this, EventArgs.Empty);
             }
 
-            _indicatorWindow.ShowIndicator();
+            _edgeTrayWindow.ShowSurface();
+        }
+
+        public void Expand()
+        {
+            _edgeTrayWindow?.Expand();
+        }
+
+        public void Collapse()
+        {
+            _edgeTrayWindow?.Collapse();
         }
 
         public void Dispose()
@@ -37,8 +53,8 @@ namespace TrayDrop.Services
                 return;
             }
 
-            _indicatorWindow?.Close();
-            _indicatorWindow = null;
+            _edgeTrayWindow?.Close();
+            _edgeTrayWindow = null;
             _disposed = true;
         }
     }

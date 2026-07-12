@@ -7,24 +7,21 @@ namespace TrayDrop
 {
     public partial class App : Application
     {
-        private MainWindow? _mainWindow;
         private TrayIconService? _trayIconService;
         private EdgeIndicatorService? _edgeIndicatorService;
-        private readonly DispatcherTimer _hidePreviewTimer;
-        private bool _isPointerOverIndicator;
-        private bool _isPointerOverPreview;
+        private readonly DispatcherTimer _collapseTimer;
+        private bool _isPointerOverSurface;
         private bool _isTrayFlyoutOpen;
-        private bool _isExiting;
 
         public App()
         {
             InitializeComponent();
 
-            _hidePreviewTimer = new DispatcherTimer
+            _collapseTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(700)
             };
-            _hidePreviewTimer.Tick += (_, _) => HidePreviewIfPointerIsAway();
+            _collapseTimer.Tick += (_, _) => CollapseIfPointerIsAway();
         }
 
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
@@ -35,115 +32,87 @@ namespace TrayDrop
                 HideTrayPreview,
                 ExitApplication);
 
-            _edgeIndicatorService ??= new EdgeIndicatorService();
-            _edgeIndicatorService.IndicatorPointerEntered += OnIndicatorPointerEntered;
-            _edgeIndicatorService.IndicatorPointerExited += OnIndicatorPointerExited;
+            if (_edgeIndicatorService is null)
+            {
+                _edgeIndicatorService = new EdgeIndicatorService();
+                _edgeIndicatorService.SurfacePointerEntered += OnSurfacePointerEntered;
+                _edgeIndicatorService.SurfacePointerExited += OnSurfacePointerExited;
+                _edgeIndicatorService.TrayFlyoutOpened += OnTrayFlyoutOpened;
+                _edgeIndicatorService.TrayFlyoutClosed += OnTrayFlyoutClosed;
+            }
+
             _edgeIndicatorService.Show();
         }
 
         private void ShowTrayPreview()
         {
-            ShowTrayPreview(activate: true);
-        }
-
-        private void ShowTrayPreview(bool activate)
-        {
-            if (_mainWindow is null)
-            {
-                _mainWindow = new MainWindow();
-                _mainWindow.PreviewPointerEntered += OnPreviewPointerEntered;
-                _mainWindow.PreviewPointerExited += OnPreviewPointerExited;
-                _mainWindow.PreviewFlyoutOpened += OnPreviewFlyoutOpened;
-                _mainWindow.PreviewFlyoutClosed += OnPreviewFlyoutClosed;
-                _mainWindow.Closed += (_, _) =>
-                {
-                    if (!_isExiting)
-                    {
-                        _mainWindow.PreviewPointerEntered -= OnPreviewPointerEntered;
-                        _mainWindow.PreviewPointerExited -= OnPreviewPointerExited;
-                        _mainWindow.PreviewFlyoutOpened -= OnPreviewFlyoutOpened;
-                        _mainWindow.PreviewFlyoutClosed -= OnPreviewFlyoutClosed;
-                        _mainWindow = null;
-                    }
-                };
-            }
-
-            _mainWindow.ShowPreview(activate);
+            _collapseTimer.Stop();
+            _edgeIndicatorService?.Expand();
         }
 
         private void HideTrayPreview()
         {
-            _hidePreviewTimer.Stop();
-            _mainWindow?.HidePreview();
+            _collapseTimer.Stop();
+            _edgeIndicatorService?.Collapse();
         }
 
-        private void OnIndicatorPointerEntered(object? sender, EventArgs e)
+        private void OnSurfacePointerEntered(object? sender, EventArgs e)
         {
-            _isPointerOverIndicator = true;
-            _hidePreviewTimer.Stop();
-            ShowTrayPreview(activate: false);
+            _isPointerOverSurface = true;
+            _collapseTimer.Stop();
+            _edgeIndicatorService?.Expand();
         }
 
-        private void OnIndicatorPointerExited(object? sender, EventArgs e)
+        private void OnSurfacePointerExited(object? sender, EventArgs e)
         {
-            _isPointerOverIndicator = false;
-            SchedulePreviewHide();
+            _isPointerOverSurface = false;
+            ScheduleCollapse();
         }
 
-        private void OnPreviewPointerEntered(object? sender, EventArgs e)
-        {
-            _isPointerOverPreview = true;
-            _hidePreviewTimer.Stop();
-        }
-
-        private void OnPreviewPointerExited(object? sender, EventArgs e)
-        {
-            _isPointerOverPreview = false;
-            SchedulePreviewHide();
-        }
-
-        private void OnPreviewFlyoutOpened(object? sender, EventArgs e)
+        private void OnTrayFlyoutOpened(object? sender, EventArgs e)
         {
             _isTrayFlyoutOpen = true;
-            _hidePreviewTimer.Stop();
+            _collapseTimer.Stop();
         }
 
-        private void OnPreviewFlyoutClosed(object? sender, EventArgs e)
+        private void OnTrayFlyoutClosed(object? sender, EventArgs e)
         {
             _isTrayFlyoutOpen = false;
-            SchedulePreviewHide();
+            ScheduleCollapse();
         }
 
-        private void SchedulePreviewHide()
+        private void ScheduleCollapse()
         {
-            _hidePreviewTimer.Stop();
-            _hidePreviewTimer.Start();
+            _collapseTimer.Stop();
+            _collapseTimer.Start();
         }
 
-        private void HidePreviewIfPointerIsAway()
+        private void CollapseIfPointerIsAway()
         {
-            _hidePreviewTimer.Stop();
+            _collapseTimer.Stop();
 
-            if (!_isPointerOverIndicator && !_isPointerOverPreview && !_isTrayFlyoutOpen)
+            if (!_isPointerOverSurface && !_isTrayFlyoutOpen)
             {
-                _mainWindow?.HidePreview();
+                _edgeIndicatorService?.Collapse();
             }
         }
 
         private void ExitApplication()
         {
-            _isExiting = true;
-            _hidePreviewTimer.Stop();
+            _collapseTimer.Stop();
+
             if (_edgeIndicatorService is not null)
             {
-                _edgeIndicatorService.IndicatorPointerEntered -= OnIndicatorPointerEntered;
-                _edgeIndicatorService.IndicatorPointerExited -= OnIndicatorPointerExited;
+                _edgeIndicatorService.SurfacePointerEntered -= OnSurfacePointerEntered;
+                _edgeIndicatorService.SurfacePointerExited -= OnSurfacePointerExited;
+                _edgeIndicatorService.TrayFlyoutOpened -= OnTrayFlyoutOpened;
+                _edgeIndicatorService.TrayFlyoutClosed -= OnTrayFlyoutClosed;
             }
+
             _edgeIndicatorService?.Dispose();
             _edgeIndicatorService = null;
             _trayIconService?.Dispose();
             _trayIconService = null;
-            _mainWindow?.Close();
             Exit();
         }
     }
