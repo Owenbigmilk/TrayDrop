@@ -11,14 +11,19 @@ namespace TrayDrop
         private const int ShowWindowHide = 0;
         private const int ShowWindowNoActivate = 4;
         private const int ShowWindowShow = 5;
-        private const int PreviewWidth = 360;
-        private const int PreviewHeight = 560;
+        private const int PreviewWidth = 340;
+        private const int PreviewHeight = 500;
         private const int RightEdgeGap = 18;
+        private const int GwlExStyle = -20;
         private const int SmCxScreen = 0;
         private const int SmCyScreen = 1;
+        private const int DwmwaWindowCornerPreference = 33;
+        private const int DwmwcpRound = 2;
         private const int SwpNoMove = 0x0002;
         private const int SwpNoSize = 0x0001;
         private const int SwpNoActivate = 0x0010;
+        private const long WsExToolWindow = 0x00000080L;
+        private const long WsExAppWindow = 0x00040000L;
         private const long HwndTopmostValue = -1;
 
         private static readonly nint HwndTopmost = new(HwndTopmostValue);
@@ -36,6 +41,12 @@ namespace TrayDrop
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(null);
+            ConfigureFloatingPresenter();
+            HideFromTaskbar();
+            SetRoundedCorners();
 
             if (Content is FrameworkElement root)
             {
@@ -68,6 +79,17 @@ namespace TrayDrop
             _appWindow.Resize(new SizeInt32(PreviewWidth, PreviewHeight));
         }
 
+        private void ConfigureFloatingPresenter()
+        {
+            if (_appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.SetBorderAndTitleBar(false, false);
+                presenter.IsMaximizable = false;
+                presenter.IsMinimizable = false;
+                presenter.IsResizable = false;
+            }
+        }
+
         private void PositionNearRightEdge()
         {
             var screenWidth = GetSystemMetrics(SmCxScreen);
@@ -90,6 +112,24 @@ namespace TrayDrop
                 SwpNoMove | SwpNoSize | SwpNoActivate);
         }
 
+        private void HideFromTaskbar()
+        {
+            var extendedStyle = GetWindowLongPtr(_windowHandle, GwlExStyle).ToInt64();
+            extendedStyle &= ~WsExAppWindow;
+            extendedStyle |= WsExToolWindow;
+            SetWindowLongPtr(_windowHandle, GwlExStyle, new nint(extendedStyle));
+        }
+
+        private void SetRoundedCorners()
+        {
+            var cornerPreference = DwmwcpRound;
+            DwmSetWindowAttribute(
+                _windowHandle,
+                DwmwaWindowCornerPreference,
+                ref cornerPreference,
+                sizeof(int));
+        }
+
         [DllImport("user32.dll")]
         private static extern bool ShowWindow(nint hWnd, int nCmdShow);
 
@@ -105,5 +145,18 @@ namespace TrayDrop
             int cx,
             int cy,
             uint uFlags);
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
+        private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+        private static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
+
+        [DllImport("dwmapi.dll", SetLastError = true)]
+        private static extern int DwmSetWindowAttribute(
+            nint hwnd,
+            int dwAttribute,
+            ref int pvAttribute,
+            int cbAttribute);
     }
 }

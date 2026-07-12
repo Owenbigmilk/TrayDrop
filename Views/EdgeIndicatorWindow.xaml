@@ -10,9 +10,9 @@
 
     <Grid x:Name="IndicatorRoot" Background="Transparent">
         <Border
-            Margin="1"
-            CornerRadius="5"
+            Margin="2"
+            CornerRadius="4"
             Background="{ThemeResource AccentFillColorDefaultBrush}"
-            Opacity="0.72" />
+            Opacity="0.56" />
     </Grid>
 </Window>

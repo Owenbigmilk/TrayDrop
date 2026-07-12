@@ -22,6 +22,110 @@ Chinese product principle:
 
 TrayDrop should feel like a system-level temporary holding layer, not a file manager, not a launcher, and not a traditional document-style app.
 
+## Visual Product Direction
+
+The expanded tray should visually feel like a hybrid of:
+
+- OPPO / Huawei mobile file transfer station patterns: clean, calm, sparse, lightweight, with simple content cards and a quiet empty state.
+- Windows 11 Snap Layouts flyout patterns: translucent floating panel, large rounded corners, subtle border, soft shadow where practical, and system-overlay behavior.
+
+The expanded tray must not look like:
+
+- A normal app homepage.
+- A file manager.
+- A settings window.
+- A dense desktop productivity panel.
+- A browser sidebar.
+
+Visible product naming:
+
+- The project, namespace, executable, and package identity remain `TrayDrop`.
+- The compact floating tray should use the visible title `FileTray`.
+- Chinese concept language remains `托一下` and `即用即走，不打扰`.
+
+Expanded tray visual rules:
+
+- Borderless floating panel.
+- No title bar and no standard window controls.
+- Top bar with search, filter/sort, centered `FileTray` title, and settings icon.
+- Empty state first: `无内容` and `将文件拖拽至此处保存到 FileTray`.
+- No dense instructional text.
+- No large action button when empty.
+- Future content cards should be large, rounded, quiet cards inspired by mobile transfer station cards rather than File Explorer rows.
+
+## Future Filter and Sort Behavior
+
+The Stage 3.5B filter/sort button is visual-only. It should later open a compact menu with:
+
+- `按添加时间排序`
+- `最新在前`
+- `最早在前`
+- `按文件类型分组`
+
+Future behavior:
+
+- Sort by added time, newest first.
+- Sort by added time, oldest first.
+- Group by file type.
+
+Do not implement real sorting until the tray has actual item models and stored content.
+
+## Future Multi-Monitor Requirements
+
+Multi-monitor logic is not part of the current implementation stage, but it should be planned as an advanced display/settings stage.
+
+Future position selection:
+
+- Left edge.
+- Right edge.
+- Top edge later.
+
+Future monitor ordering:
+
+- When multiple displays are connected, settings should display monitors according to their actual screen arrangement, not only adapter enumeration order.
+
+Future display strategy options:
+
+- Show an edge indicator on every monitor.
+- Treat all monitors as one combined virtual desktop and show the indicator only on the outermost left, right, or top edge.
+
+Do not implement multi-monitor behavior until the single-monitor right-edge workflow is stable.
+
+## Future Settings Structure
+
+Settings must open from the notification area icon menu, not from the floating tray itself. The floating tray is a quick-access panel, not a settings page.
+
+Future settings sections:
+
+1. Basic settings
+   - Indicator side: left, right, top later.
+   - Indicator size.
+   - Indicator opacity.
+   - Indicator vertical position.
+   - Auto-hide vs always visible.
+   - Per-monitor display strategy.
+
+2. Tray display settings
+   - Default sorting mode: newest first, oldest first, file type grouping.
+   - Show thumbnails.
+   - Show file content preview.
+   - Show file names.
+   - Show source app icon.
+   - Compact / comfortable card density.
+
+3. Advanced features
+   - Temporary tray.
+   - Favorites.
+   - Missing file detection.
+   - Text support.
+   - Link support.
+   - Drag-out compatibility mode.
+
+4. About
+   - FileTray / TrayDrop / 托一下.
+   - Version.
+   - Privacy note.
+
 ## Runtime States
 
 ### 1. Background Resident State
@@ -64,9 +168,11 @@ Primary visible UI language for early implementation is Simplified Chinese.
 Key Chinese copy:
 
 - App name: `托一下`
+- Floating tray visible title: `FileTray`
 - Product principle: `即用即走，不打扰。`
-- Empty drop target: `把文件拖到这里`
-- Empty drop target subtitle: `稍后再拖到你想放的地方`
+- Empty state title: `无内容`
+- Empty state subtitle: `将文件拖拽至此处保存到 FileTray`
+- Future drop target: `把文件拖到这里`
 - Temporary section: `临时托盘`
 - Favorites section: `常用收藏`
 - Invalid source state: `源文件已移动或删除`
@@ -419,6 +525,66 @@ Manual tests:
 - Hover indicator and confirm expansion.
 - Move away and confirm collapse.
 - Confirm no flicker or accidental focus stealing.
+
+### Stage 3.5: Borderless Floating Tray Correction
+
+Goal:
+
+- Convert the hover-expanded tray from a normal desktop window into a borderless floating overlay.
+
+Scope:
+
+- Hide standard title bar and window buttons.
+- Keep the tray always on top.
+- Hide the taskbar entry where possible.
+- Use rounded corners and a Windows 11-style translucent surface.
+- Preserve hover show/hide behavior.
+
+Status:
+
+- Completed.
+
+### Stage 3.5B: FileTray Visual Redesign
+
+Goal:
+
+- Redesign the floating tray to feel like a clean OPPO/Huawei-style transfer station combined with a Windows 11 Snap Layouts flyout.
+
+Scope:
+
+- Use visible tray title `FileTray`.
+- Use top-bar icons for search, filter/sort, and settings.
+- Prefer a quiet empty state by default.
+- Remove sample file cards from the empty-state view.
+- Keep filter/search/settings visual-only.
+- Update planning notes for future sorting, multi-monitor behavior, and settings structure.
+
+Manual tests:
+
+- Hover indicator and confirm the floating tray appears.
+- Confirm the tray has no title bar or standard window controls.
+- Confirm top bar shows search, filter/sort, centered `FileTray`, and settings icons.
+- Confirm empty state says `无内容` and `将文件拖拽至此处保存到 FileTray`.
+- Confirm auto-hide still works.
+
+### Stage 3.6: Smooth Indicator / Tray Transition Animation
+
+Goal:
+
+- Add subtle animation so the indicator-to-tray transition feels fluid rather than stiff.
+
+Scope:
+
+- Small opacity and/or translate animation.
+- No drag-and-drop.
+- No file storage.
+- No settings UI.
+
+Manual tests:
+
+- Hover indicator and confirm the tray appears smoothly.
+- Leave tray and confirm it hides smoothly.
+- Confirm no flicker between indicator and tray.
 
 ### Stage 4: Drag-Hover Detection and Expanded Drop Target
 
