@@ -670,12 +670,14 @@ Scope:
 - Expand when a file drag enters the indicator area.
 - Show visual drop target.
 - Do not store files yet.
+- Use visual states only: normal empty, drag-over, and temporary drop-received confirmation.
 
 Manual tests:
 
 - Drag file from File Explorer over indicator.
 - Confirm tray expands.
 - Move away and confirm it collapses safely after drag ends.
+- Drop a file and confirm no crash and no permanent storage.
 
 ### Stage 5: Accept Files and Folders into the Tray
 

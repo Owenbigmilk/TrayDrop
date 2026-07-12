@@ -12,7 +12,10 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="SurfaceRoot" Background="Transparent">
+    <Grid
+        x:Name="SurfaceRoot"
+        AllowDrop="True"
+        Background="Transparent">
         <Grid.Resources>
             <Style x:Key="TrayIconButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="36" />
@@ -45,6 +48,14 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+
+                <Border
+                    x:Name="DropStateTint"
+                    Grid.RowSpan="3"
+                    Margin="-8"
+                    CornerRadius="24"
+                    Background="{ThemeResource AccentFillColorSecondaryBrush}"
+                    Opacity="0" />
 
                 <Grid RowSpacing="10">
                     <Grid.RowDefinitions>
@@ -135,12 +146,14 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Center">
                         <Border
+                            x:Name="StateIconSurface"
                             Width="72"
                             Height="72"
                             CornerRadius="24"
                             HorizontalAlignment="Center"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                             <FontIcon
+                                x:Name="StateIcon"
                                 FontSize="34"
                                 Glyph="&#xE8B7;"
                                 Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -148,11 +161,13 @@
 
                         <StackPanel Spacing="6">
                             <TextBlock
+                                x:Name="StateTitle"
                                 Text="无内容"
                                 FontSize="20"
                                 FontWeight="SemiBold"
                                 HorizontalAlignment="Center" />
                             <TextBlock
+                                x:Name="StateSubtitle"
                                 Text="将文件拖拽至此处保存到 FileTray"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"

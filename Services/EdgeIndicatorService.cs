@@ -12,6 +12,8 @@ namespace TrayDrop.Services
         public event EventHandler? SurfacePointerExited;
         public event EventHandler? TrayFlyoutOpened;
         public event EventHandler? TrayFlyoutClosed;
+        public event EventHandler? ExternalDragStarted;
+        public event EventHandler? ExternalDragEnded;
 
         public void Show()
         {
@@ -31,6 +33,10 @@ namespace TrayDrop.Services
                     TrayFlyoutOpened?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.TrayFlyoutClosed += (_, _) =>
                     TrayFlyoutClosed?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.ExternalDragStarted += (_, _) =>
+                    ExternalDragStarted?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.ExternalDragEnded += (_, _) =>
+                    ExternalDragEnded?.Invoke(this, EventArgs.Empty);
             }
 
             _edgeTrayWindow.ShowSurface();

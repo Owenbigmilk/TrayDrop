@@ -12,6 +12,7 @@ namespace TrayDrop
         private readonly DispatcherTimer _collapseTimer;
         private bool _isPointerOverSurface;
         private bool _isTrayFlyoutOpen;
+        private bool _isExternalDragActive;
 
         public App()
         {
@@ -39,6 +40,8 @@ namespace TrayDrop
                 _edgeIndicatorService.SurfacePointerExited += OnSurfacePointerExited;
                 _edgeIndicatorService.TrayFlyoutOpened += OnTrayFlyoutOpened;
                 _edgeIndicatorService.TrayFlyoutClosed += OnTrayFlyoutClosed;
+                _edgeIndicatorService.ExternalDragStarted += OnExternalDragStarted;
+                _edgeIndicatorService.ExternalDragEnded += OnExternalDragEnded;
             }
 
             _edgeIndicatorService.Show();
@@ -81,6 +84,19 @@ namespace TrayDrop
             ScheduleCollapse();
         }
 
+        private void OnExternalDragStarted(object? sender, EventArgs e)
+        {
+            _isExternalDragActive = true;
+            _collapseTimer.Stop();
+            _edgeIndicatorService?.Expand();
+        }
+
+        private void OnExternalDragEnded(object? sender, EventArgs e)
+        {
+            _isExternalDragActive = false;
+            ScheduleCollapse();
+        }
+
         private void ScheduleCollapse()
         {
             _collapseTimer.Stop();
@@ -91,7 +107,7 @@ namespace TrayDrop
         {
             _collapseTimer.Stop();
 
-            if (!_isPointerOverSurface && !_isTrayFlyoutOpen)
+            if (!_isPointerOverSurface && !_isTrayFlyoutOpen && !_isExternalDragActive)
             {
                 _edgeIndicatorService?.Collapse();
             }
@@ -107,6 +123,8 @@ namespace TrayDrop
                 _edgeIndicatorService.SurfacePointerExited -= OnSurfacePointerExited;
                 _edgeIndicatorService.TrayFlyoutOpened -= OnTrayFlyoutOpened;
                 _edgeIndicatorService.TrayFlyoutClosed -= OnTrayFlyoutClosed;
+                _edgeIndicatorService.ExternalDragStarted -= OnExternalDragStarted;
+                _edgeIndicatorService.ExternalDragEnded -= OnExternalDragEnded;
             }
 
             _edgeIndicatorService?.Dispose();

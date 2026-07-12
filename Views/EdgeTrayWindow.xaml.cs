@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
 using System.Runtime.InteropServices;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -50,12 +51,15 @@ namespace TrayDrop.Views
         private readonly AppWindow _appWindow;
         private readonly nint _windowHandle;
         private readonly DispatcherTimer _animationTimer;
+        private readonly DispatcherTimer _dragLeaveTimer;
+        private readonly DispatcherTimer _dropConfirmationTimer;
         private readonly SubclassProc _subclassProc;
         private DateTimeOffset _animationStartedAt;
         private RectInt32 _animationFrom;
         private RectInt32 _animationTo;
         private bool _isExpanded;
         private bool _isExpanding;
+        private bool _isExternalDragActive;
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
 
@@ -63,6 +67,8 @@ namespace TrayDrop.Views
         public event EventHandler? SurfacePointerExited;
         public event EventHandler? TrayFlyoutOpened;
         public event EventHandler? TrayFlyoutClosed;
+        public event EventHandler? ExternalDragStarted;
+        public event EventHandler? ExternalDragEnded;
 
         public EdgeTrayWindow()
         {
@@ -87,12 +93,32 @@ namespace TrayDrop.Views
 
             SurfaceRoot.PointerEntered += (_, _) => SurfacePointerEntered?.Invoke(this, EventArgs.Empty);
             SurfaceRoot.PointerExited += (_, _) => SurfacePointerExited?.Invoke(this, EventArgs.Empty);
+            SurfaceRoot.DragEnter += OnExternalDragEnter;
+            SurfaceRoot.DragOver += OnExternalDragOver;
+            SurfaceRoot.DragLeave += OnExternalDragLeave;
+            SurfaceRoot.Drop += OnExternalDrop;
 
             _animationTimer = new DispatcherTimer
             {
                 Interval = TimeSpan.FromMilliseconds(16)
             };
             _animationTimer.Tick += OnAnimationTick;
+
+            _dragLeaveTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(250)
+            };
+            _dragLeaveTimer.Tick += (_, _) => CompleteExternalDrag();
+
+            _dropConfirmationTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(1300)
+            };
+            _dropConfirmationTimer.Tick += (_, _) =>
+            {
+                _dropConfirmationTimer.Stop();
+                ShowNormalState();
+            };
         }
 
         public void ShowSurface()
@@ -267,6 +293,117 @@ namespace TrayDrop.Views
         private void OnTrayFlyoutClosed(object sender, object e)
         {
             TrayFlyoutClosed?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void OnExternalDragEnter(object sender, DragEventArgs e)
+        {
+            if (!HasStorageItems(e))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            _dragLeaveTimer.Stop();
+            _dropConfirmationTimer.Stop();
+
+            if (!_isExternalDragActive)
+            {
+                _isExternalDragActive = true;
+                ExternalDragStarted?.Invoke(this, EventArgs.Empty);
+            }
+
+            Expand();
+            ShowDragOverState();
+        }
+
+        private void OnExternalDragOver(object sender, DragEventArgs e)
+        {
+            if (!HasStorageItems(e))
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                return;
+            }
+
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            _dragLeaveTimer.Stop();
+            ShowDragOverState();
+        }
+
+        private void OnExternalDragLeave(object sender, DragEventArgs e)
+        {
+            _dragLeaveTimer.Stop();
+            _dragLeaveTimer.Start();
+        }
+
+        private void OnExternalDrop(object sender, DragEventArgs e)
+        {
+            _dragLeaveTimer.Stop();
+
+            if (HasStorageItems(e))
+            {
+                e.AcceptedOperation = DataPackageOperation.Copy;
+                ShowDropReceivedState();
+            }
+            else
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                ShowNormalState();
+            }
+
+            EndExternalDrag();
+        }
+
+        private static bool HasStorageItems(DragEventArgs e)
+        {
+            return e.DataView.Contains(StandardDataFormats.StorageItems);
+        }
+
+        private void CompleteExternalDrag()
+        {
+            _dragLeaveTimer.Stop();
+            ShowNormalState();
+            EndExternalDrag();
+        }
+
+        private void EndExternalDrag()
+        {
+            if (!_isExternalDragActive)
+            {
+                return;
+            }
+
+            _isExternalDragActive = false;
+            ExternalDragEnded?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ShowNormalState()
+        {
+            StateTitle.Text = "无内容";
+            StateSubtitle.Text = "将文件拖拽至此处保存到 FileTray";
+            StateIcon.Glyph = "\uE8B7";
+            DropStateTint.Opacity = 0;
+            StateIconSurface.Opacity = 1;
+        }
+
+        private void ShowDragOverState()
+        {
+            StateTitle.Text = "松开放入 FileTray";
+            StateSubtitle.Text = "支持文件和文件夹";
+            StateIcon.Glyph = "\uE898";
+            DropStateTint.Opacity = 0.18;
+            StateIconSurface.Opacity = 1;
+        }
+
+        private void ShowDropReceivedState()
+        {
+            StateTitle.Text = "已收到";
+            StateSubtitle.Text = "下一阶段将保存文件引用";
+            StateIcon.Glyph = "\uE73E";
+            DropStateTint.Opacity = 0.12;
+            StateIconSurface.Opacity = 0.92;
+            _dropConfirmationTimer.Stop();
+            _dropConfirmationTimer.Start();
         }
 
         private nint WindowSubclassProc(
