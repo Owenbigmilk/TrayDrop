@@ -1,0 +1,71 @@
+using Microsoft.UI.Dispatching;
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace TrayDrop.Services
+{
+    public sealed class TrayIconService : IDisposable
+    {
+        private readonly DispatcherQueue _dispatcherQueue;
+        private readonly ContextMenuStrip _contextMenu;
+        private readonly NotifyIcon _notifyIcon;
+        private bool _disposed;
+
+        public TrayIconService(
+            DispatcherQueue dispatcherQueue,
+            Action showTrayPreview,
+            Action hideTrayPreview,
+            Action exitApplication)
+        {
+            _dispatcherQueue = dispatcherQueue;
+
+            _contextMenu = new ContextMenuStrip();
+            _contextMenu.Items.Add(CreateMenuItem("显示托盘预览", showTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("隐藏托盘预览", hideTrayPreview));
+            _contextMenu.Items.Add(new ToolStripSeparator());
+            _contextMenu.Items.Add(CreateMenuItem("退出", exitApplication));
+
+            _notifyIcon = new NotifyIcon
+            {
+                ContextMenuStrip = _contextMenu,
+                Icon = SystemIcons.Application,
+                Text = "托一下 TrayDrop",
+                Visible = true
+            };
+
+            _notifyIcon.DoubleClick += (_, _) => Enqueue(showTrayPreview);
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _notifyIcon.Visible = false;
+            _notifyIcon.Dispose();
+            _contextMenu.Dispose();
+            _disposed = true;
+        }
+
+        private ToolStripMenuItem CreateMenuItem(string text, Action action)
+        {
+            var item = new ToolStripMenuItem(text);
+            item.Click += (_, _) => Enqueue(action);
+            return item;
+        }
+
+        private void Enqueue(Action action)
+        {
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_disposed)
+                {
+                    action();
+                }
+            });
+        }
+    }
+}

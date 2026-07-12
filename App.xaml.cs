@@ -1,50 +1,58 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using Windows.ApplicationModel;
-using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
-
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using TrayDrop.Services;
 
 namespace TrayDrop
 {
-    /// <summary>
-    /// Provides application-specific behavior to supplement the default Application class.
-    /// </summary>
     public partial class App : Application
     {
-        private Window? _window;
+        private MainWindow? _mainWindow;
+        private TrayIconService? _trayIconService;
+        private bool _isExiting;
 
-        /// <summary>
-        /// Initializes the singleton application object.  This is the first line of authored code
-        /// executed, and as such is the logical equivalent of main() or WinMain().
-        /// </summary>
         public App()
         {
             InitializeComponent();
         }
 
-        /// <summary>
-        /// Invoked when the application is launched.
-        /// </summary>
-        /// <param name="args">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
-            _window = new MainWindow();
-            _window.Activate();
+            _trayIconService ??= new TrayIconService(
+                DispatcherQueue.GetForCurrentThread(),
+                ShowTrayPreview,
+                HideTrayPreview,
+                ExitApplication);
+        }
+
+        private void ShowTrayPreview()
+        {
+            if (_mainWindow is null)
+            {
+                _mainWindow = new MainWindow();
+                _mainWindow.Closed += (_, _) =>
+                {
+                    if (!_isExiting)
+                    {
+                        _mainWindow = null;
+                    }
+                };
+            }
+
+            _mainWindow.ShowPreview();
+        }
+
+        private void HideTrayPreview()
+        {
+            _mainWindow?.HidePreview();
+        }
+
+        private void ExitApplication()
+        {
+            _isExiting = true;
+            _trayIconService?.Dispose();
+            _trayIconService = null;
+            _mainWindow?.Close();
+            Exit();
         }
     }
 }
