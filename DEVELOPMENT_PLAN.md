@@ -705,6 +705,28 @@ Manual tests:
 - Change handle settings and confirm they apply and persist.
 - Use `清空` to clear only the in-memory list.
 
+### Stabilization Sprint A
+
+Goal:
+
+- Stabilize the FileTray panel before drag-out or persistent item storage.
+
+Scope:
+
+- Guard settings-window initialization so XAML value-change events cannot access missing controls.
+- Reset visual opacity/state during resize and morph to avoid blank-panel states.
+- Improve empty and drag-over text wrapping at narrow widths.
+- Add per-card `移除`.
+- Add simple `上移` / `下移` controls for manual order.
+- Update filter/sort menu with `自定义顺序`, `最新在前`, `最早在前`, and `按文件类型分组`.
+- Keep sorting in-memory only.
+
+Manual tests:
+
+- Open settings repeatedly from the tray icon.
+- Resize, collapse, and expand repeatedly with empty and non-empty states.
+- Add multiple items, remove one, move items up/down, sort, and clear all.
+
 ### Stage 5: Accept Files and Folders into the Tray
 
 Goal:

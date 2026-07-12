@@ -70,6 +70,7 @@ namespace TrayDrop.Views
         private bool _isExpanding;
         private bool _isExternalDragActive;
         private bool _isDraggingPositionHandle;
+        private string _sortMode = "Custom";
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
         private AppSettings _settings;
@@ -522,6 +523,7 @@ namespace TrayDrop.Views
                     addedCount++;
                 }
 
+                ApplyCurrentSort();
                 UpdateItemsView();
 
                 if (addedCount > 0)
@@ -611,12 +613,132 @@ namespace TrayDrop.Views
             var hasItems = _trayItems.Count > 0;
             EmptyStateContainer.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
             ItemsContainer.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+            UpdateMoveStates();
         }
 
         private void OnClearItemsClicked(object sender, RoutedEventArgs e)
         {
             _trayItems.Clear();
             ShowNormalState();
+        }
+
+        private void OnRemoveItemClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { Tag: string id })
+            {
+                var item = _trayItems.FirstOrDefault(candidate => candidate.Id == id);
+                if (item is not null)
+                {
+                    _trayItems.Remove(item);
+                    ShowNormalState();
+                }
+            }
+        }
+
+        private void OnMoveItemUpClicked(object sender, RoutedEventArgs e)
+        {
+            MoveItem(sender, -1);
+        }
+
+        private void OnMoveItemDownClicked(object sender, RoutedEventArgs e)
+        {
+            MoveItem(sender, 1);
+        }
+
+        private void MoveItem(object sender, int direction)
+        {
+            if (sender is not FrameworkElement { Tag: string id })
+            {
+                return;
+            }
+
+            var movingItem = _trayItems.FirstOrDefault(item => item.Id == id);
+            if (movingItem is null)
+            {
+                return;
+            }
+
+            var oldIndex = _trayItems.IndexOf(movingItem);
+            if (oldIndex < 0)
+            {
+                return;
+            }
+
+            var newIndex = oldIndex + direction;
+            if (newIndex < 0 || newIndex >= _trayItems.Count)
+            {
+                return;
+            }
+
+            _sortMode = "Custom";
+            _trayItems.Move(oldIndex, newIndex);
+            UpdateMoveStates();
+        }
+
+        private void OnCustomOrderClicked(object sender, RoutedEventArgs e)
+        {
+            _sortMode = "Custom";
+            UpdateMoveStates();
+        }
+
+        private void OnNewestFirstClicked(object sender, RoutedEventArgs e)
+        {
+            _sortMode = "Newest";
+            ReplaceItems(_trayItems.OrderByDescending(item => item.AddedAt).ToList());
+        }
+
+        private void OnOldestFirstClicked(object sender, RoutedEventArgs e)
+        {
+            _sortMode = "Oldest";
+            ReplaceItems(_trayItems.OrderBy(item => item.AddedAt).ToList());
+        }
+
+        private void OnGroupByTypeClicked(object sender, RoutedEventArgs e)
+        {
+            _sortMode = "Type";
+            ReplaceItems(_trayItems
+                .OrderBy(item => item.ItemTypeText, StringComparer.CurrentCulture)
+                .ThenByDescending(item => item.AddedAt)
+                .ToList());
+        }
+
+        private void ApplyCurrentSort()
+        {
+            if (_sortMode == "Newest")
+            {
+                ReplaceItems(_trayItems.OrderByDescending(item => item.AddedAt).ToList());
+            }
+            else if (_sortMode == "Oldest")
+            {
+                ReplaceItems(_trayItems.OrderBy(item => item.AddedAt).ToList());
+            }
+            else if (_sortMode == "Type")
+            {
+                ReplaceItems(_trayItems
+                    .OrderBy(item => item.ItemTypeText, StringComparer.CurrentCulture)
+                    .ThenByDescending(item => item.AddedAt)
+                    .ToList());
+            }
+        }
+
+        private void ReplaceItems(System.Collections.Generic.IReadOnlyList<TrayItem> orderedItems)
+        {
+            _trayItems.Clear();
+            foreach (var item in orderedItems)
+            {
+                _trayItems.Add(item);
+            }
+
+            UpdateMoveStates();
+        }
+
+        private void UpdateMoveStates()
+        {
+            for (var index = 0; index < _trayItems.Count; index++)
+            {
+                _trayItems[index].CanMoveUp = index > 0;
+                _trayItems[index].CanMoveDown = index < _trayItems.Count - 1;
+            }
         }
 
         private nint WindowSubclassProc(

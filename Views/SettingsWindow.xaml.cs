@@ -13,11 +13,14 @@ namespace TrayDrop.Views
     {
         private readonly AppSettingsService _settingsService;
         private bool _isLoading;
+        private bool _isInitialized;
 
         public SettingsWindow(AppSettingsService settingsService)
         {
-            InitializeComponent();
             _settingsService = settingsService;
+            _isLoading = true;
+            InitializeComponent();
+            _isInitialized = true;
             Title = "设置";
             ResizeWindow();
             LoadSettings(_settingsService.Current);
@@ -40,7 +43,7 @@ namespace TrayDrop.Views
 
         private void OnSettingChanged(object sender, object e)
         {
-            if (_isLoading)
+            if (!_isInitialized || _isLoading)
             {
                 return;
             }
@@ -57,6 +60,17 @@ namespace TrayDrop.Views
 
         private void SaveCurrentSettings()
         {
+            if (SideComboBox is null ||
+                LengthSlider is null ||
+                ThicknessSlider is null ||
+                OpacitySlider is null ||
+                OffsetSlider is null ||
+                PanelWidthBox is null ||
+                PanelHeightBox is null)
+            {
+                return;
+            }
+
             _settingsService.Save(new AppSettings
             {
                 IndicatorSide = GetSelectedSide(),

@@ -104,6 +104,7 @@
                 <StackPanel Spacing="6">
                     <TextBlock Text="排序方式" />
                     <ComboBox SelectedIndex="0">
+                        <ComboBoxItem Content="自定义顺序" />
                         <ComboBoxItem Content="最新在前" />
                         <ComboBoxItem Content="最早在前" />
                         <ComboBoxItem Content="按文件类型分组" />

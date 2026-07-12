@@ -109,9 +109,11 @@
                                     Placement="Bottom"
                                     Opened="OnTrayFlyoutOpened"
                                     Closed="OnTrayFlyoutClosed">
-                                    <MenuFlyoutItem Text="最新在前" />
-                                    <MenuFlyoutItem Text="最早在前" />
-                                    <MenuFlyoutItem Text="按文件类型分组" />
+                                    <MenuFlyoutItem Text="自定义顺序" Click="OnCustomOrderClicked" />
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem Text="最新在前" Click="OnNewestFirstClicked" />
+                                    <MenuFlyoutItem Text="最早在前" Click="OnOldestFirstClicked" />
+                                    <MenuFlyoutItem Text="按文件类型分组" Click="OnGroupByTypeClicked" />
                                 </MenuFlyout>
                             </Button.Flyout>
                             <FontIcon FontSize="16" Glyph="&#xE700;" />
@@ -167,7 +169,10 @@
                                 Text="无内容"
                                 FontSize="20"
                                 FontWeight="SemiBold"
-                                HorizontalAlignment="Center" />
+                                HorizontalAlignment="Center"
+                                TextAlignment="Center"
+                                TextWrapping="Wrap"
+                                MaxLines="2" />
                             <TextBlock
                                 x:Name="StateSubtitle"
                                 Text="将文件拖拽至此处以暂存至 FileTray"
@@ -201,6 +206,7 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="42" />
                                                     <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <Border
@@ -225,6 +231,46 @@
                                                         FontSize="12"
                                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                         TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+
+                                                <StackPanel
+                                                    Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    Spacing="2"
+                                                    VerticalAlignment="Center">
+                                                    <Button
+                                                        Width="30"
+                                                        Height="30"
+                                                        MinWidth="30"
+                                                        Padding="0"
+                                                        Tag="{Binding Id}"
+                                                        IsEnabled="{Binding CanMoveUp}"
+                                                        Click="OnMoveItemUpClicked"
+                                                        ToolTipService.ToolTip="上移">
+                                                        <FontIcon FontSize="12" Glyph="&#xE74A;" />
+                                                    </Button>
+                                                    <Button
+                                                        Width="30"
+                                                        Height="30"
+                                                        MinWidth="30"
+                                                        Padding="0"
+                                                        Tag="{Binding Id}"
+                                                        IsEnabled="{Binding CanMoveDown}"
+                                                        Click="OnMoveItemDownClicked"
+                                                        ToolTipService.ToolTip="下移">
+                                                        <FontIcon FontSize="12" Glyph="&#xE74B;" />
+                                                    </Button>
+                                                    <Button
+                                                        Width="30"
+                                                        Height="30"
+                                                        MinWidth="30"
+                                                        Padding="0"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnRemoveItemClicked"
+                                                        AutomationProperties.Name="移除"
+                                                        ToolTipService.ToolTip="移除">
+                                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                                    </Button>
                                                 </StackPanel>
                                             </Grid>
                                         </Border>
