@@ -8,6 +8,7 @@ namespace TrayDrop
     {
         private MainWindow? _mainWindow;
         private TrayIconService? _trayIconService;
+        private EdgeIndicatorService? _edgeIndicatorService;
         private bool _isExiting;
 
         public App()
@@ -22,6 +23,9 @@ namespace TrayDrop
                 ShowTrayPreview,
                 HideTrayPreview,
                 ExitApplication);
+
+            _edgeIndicatorService ??= new EdgeIndicatorService();
+            _edgeIndicatorService.Show();
         }
 
         private void ShowTrayPreview()
@@ -49,6 +53,8 @@ namespace TrayDrop
         private void ExitApplication()
         {
             _isExiting = true;
+            _edgeIndicatorService?.Dispose();
+            _edgeIndicatorService = null;
             _trayIconService?.Dispose();
             _trayIconService = null;
             _mainWindow?.Close();
