@@ -28,6 +28,9 @@ namespace TrayDrop.Views
         private readonly nint _windowHandle;
         private readonly AppWindow _appWindow;
 
+        public event EventHandler? IndicatorPointerEntered;
+        public event EventHandler? IndicatorPointerExited;
+
         public EdgeIndicatorWindow()
         {
             InitializeComponent();
@@ -43,6 +46,9 @@ namespace TrayDrop.Views
             HideFromTaskbar();
             PositionOnRightEdge();
             SetAlwaysOnTop();
+
+            IndicatorRoot.PointerEntered += (_, _) => IndicatorPointerEntered?.Invoke(this, EventArgs.Empty);
+            IndicatorRoot.PointerExited += (_, _) => IndicatorPointerExited?.Invoke(this, EventArgs.Empty);
         }
 
         public void ShowIndicator()
