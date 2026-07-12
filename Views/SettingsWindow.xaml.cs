@@ -35,8 +35,7 @@ namespace TrayDrop.Views
             ThicknessSlider.Value = settings.IndicatorThickness;
             OpacitySlider.Value = settings.IndicatorOpacity;
             OffsetSlider.Value = settings.IndicatorOffset;
-            PanelWidthBox.Value = settings.PanelWidth;
-            PanelHeightBox.Value = settings.PanelHeight;
+            SelectPanelSizePreset(settings.PanelSizePreset);
 
             _isLoading = false;
         }
@@ -65,11 +64,13 @@ namespace TrayDrop.Views
                 ThicknessSlider is null ||
                 OpacitySlider is null ||
                 OffsetSlider is null ||
-                PanelWidthBox is null ||
-                PanelHeightBox is null)
+                PanelSizeComboBox is null)
             {
                 return;
             }
+
+            var panelSizePreset = GetSelectedPanelSizePreset();
+            var panelSize = GetPanelSize(panelSizePreset);
 
             _settingsService.Save(new AppSettings
             {
@@ -78,14 +79,10 @@ namespace TrayDrop.Views
                 IndicatorThickness = ThicknessSlider.Value,
                 IndicatorOpacity = OpacitySlider.Value,
                 IndicatorOffset = OffsetSlider.Value,
-                PanelWidth = ToIntOrDefault(PanelWidthBox.Value, _settingsService.Current.PanelWidth),
-                PanelHeight = ToIntOrDefault(PanelHeightBox.Value, _settingsService.Current.PanelHeight)
+                PanelWidth = panelSize.Width,
+                PanelHeight = panelSize.Height,
+                PanelSizePreset = panelSizePreset
             });
-        }
-
-        private static int ToIntOrDefault(double value, int fallback)
-        {
-            return double.IsNaN(value) ? fallback : (int)Math.Round(value);
         }
 
         private string GetSelectedSide()
@@ -113,6 +110,43 @@ namespace TrayDrop.Views
             }
 
             SideComboBox.SelectedIndex = 0;
+        }
+
+        private string GetSelectedPanelSizePreset()
+        {
+            if (PanelSizeComboBox.SelectedItem is ComboBoxItem item &&
+                item.Tag is string preset)
+            {
+                return preset;
+            }
+
+            return "Standard";
+        }
+
+        private void SelectPanelSizePreset(string preset)
+        {
+            for (var index = 0; index < PanelSizeComboBox.Items.Count; index++)
+            {
+                if (PanelSizeComboBox.Items[index] is ComboBoxItem item &&
+                    item.Tag is string tag &&
+                    tag == preset)
+                {
+                    PanelSizeComboBox.SelectedIndex = index;
+                    return;
+                }
+            }
+
+            PanelSizeComboBox.SelectedIndex = 1;
+        }
+
+        private static (int Width, int Height) GetPanelSize(string preset)
+        {
+            return preset switch
+            {
+                "Compact" => (300, 480),
+                "Relaxed" => (360, 640),
+                _ => (320, 560)
+            };
         }
 
         private void ResizeWindow()

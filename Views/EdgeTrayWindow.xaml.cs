@@ -24,6 +24,8 @@ namespace TrayDrop.Views
         private const int MinExpandedHeight = 360;
         private const int RightInset = 10;
         private const int ResizeBorderThickness = 8;
+        private const int CollapsedHitPaddingAlongEdge = 20;
+        private const int CollapsedHitPaddingAcrossEdge = 16;
         private const int ExpandDurationMs = 230;
         private const int CollapseDurationMs = 170;
 
@@ -259,16 +261,20 @@ namespace TrayDrop.Views
         {
             var screenWidth = GetSystemMetrics(SmCxScreen);
             var screenHeight = GetSystemMetrics(SmCyScreen);
-            var hitThickness = GetCollapsedHitThickness();
-            var hitLength = (int)Math.Round(_settings.IndicatorLength + 20);
+            var visibleLength = GetCollapsedVisibleLength();
+            var visibleThickness = GetCollapsedVisibleThickness();
+            var hitThickness = GetCollapsedHitThickness(visibleThickness);
+            var hitLength = GetCollapsedHitLength(visibleLength);
 
             if (_settings.IndicatorSide == "Top")
             {
-                var x = Lerp(0, Math.Max(0, screenWidth - hitLength), _settings.IndicatorOffset);
+                var visibleX = Lerp(0, Math.Max(0, screenWidth - visibleLength), _settings.IndicatorOffset);
+                var x = ClampToScreen(visibleX - ((hitLength - visibleLength) / 2), screenWidth - hitLength);
                 return new RectInt32(x, 0, hitLength, hitThickness);
             }
 
-            var y = Lerp(0, Math.Max(0, screenHeight - hitLength), _settings.IndicatorOffset);
+            var visibleY = Lerp(0, Math.Max(0, screenHeight - visibleLength), _settings.IndicatorOffset);
+            var y = ClampToScreen(visibleY - ((hitLength - visibleLength) / 2), screenHeight - hitLength);
             var xPosition = _settings.IndicatorSide == "Left"
                 ? 0
                 : Math.Max(0, screenWidth - hitThickness);
@@ -282,9 +288,29 @@ namespace TrayDrop.Views
             EnsureCollapsedVisualState();
         }
 
-        private int GetCollapsedHitThickness()
+        private static int GetCollapsedHitThickness(int visibleThickness)
         {
-            return Math.Max(28, (int)Math.Round(_settings.IndicatorThickness + 16));
+            return Math.Max(28, visibleThickness + CollapsedHitPaddingAcrossEdge);
+        }
+
+        private static int GetCollapsedHitLength(int visibleLength)
+        {
+            return Math.Max(80, visibleLength + CollapsedHitPaddingAlongEdge);
+        }
+
+        private int GetCollapsedVisibleLength()
+        {
+            return (int)Math.Round(Math.Clamp(_settings.IndicatorLength, 80, 260));
+        }
+
+        private int GetCollapsedVisibleThickness()
+        {
+            return (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 8, 24));
+        }
+
+        private static int ClampToScreen(int value, int max)
+        {
+            return Math.Clamp(value, 0, Math.Max(0, max));
         }
 
         private void ApplySettingsToVisuals()
@@ -294,11 +320,11 @@ namespace TrayDrop.Views
             _expandedHeight = _settings.PanelHeight;
 
             CollapsedHandle.Width = _settings.IndicatorSide == "Top"
-                ? _settings.IndicatorLength
-                : _settings.IndicatorThickness;
+                ? GetCollapsedVisibleLength()
+                : GetCollapsedVisibleThickness();
             CollapsedHandle.Height = _settings.IndicatorSide == "Top"
-                ? _settings.IndicatorThickness
-                : _settings.IndicatorLength;
+                ? GetCollapsedVisibleThickness()
+                : GetCollapsedVisibleLength();
             CollapsedHandle.Opacity = _settings.IndicatorOpacity;
             CollapsedHandle.HorizontalAlignment = _settings.IndicatorSide == "Left"
                 ? HorizontalAlignment.Left

@@ -9,10 +9,6 @@
     Title="FileTray"
     xml:lang="zh-CN">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
     <Grid
         x:Name="SurfaceRoot"
         AllowDrop="True"
@@ -45,7 +41,9 @@
             Padding="24,10,24,16"
             CornerRadius="28"
             Background="{ThemeResource LayerFillColorDefaultBrush}"
-            Opacity="0">
+            BorderThickness="0"
+            Opacity="0"
+            Visibility="Collapsed">
             <Grid RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

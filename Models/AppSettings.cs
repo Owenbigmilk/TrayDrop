@@ -16,6 +16,8 @@ namespace TrayDrop.Models
 
         public int PanelHeight { get; set; } = 560;
 
+        public string PanelSizePreset { get; set; } = "Standard";
+
         public AppSettings Clone()
         {
             return new AppSettings
@@ -26,7 +28,8 @@ namespace TrayDrop.Models
                 IndicatorOpacity = IndicatorOpacity,
                 IndicatorOffset = IndicatorOffset,
                 PanelWidth = PanelWidth,
-                PanelHeight = PanelHeight
+                PanelHeight = PanelHeight,
+                PanelSizePreset = PanelSizePreset
             };
         }
     }

@@ -69,6 +69,9 @@ namespace TrayDrop.Services
             var side = settings.IndicatorSide is "Left" or "Right" or "Top"
                 ? settings.IndicatorSide
                 : "Right";
+            var preset = settings.PanelSizePreset is "Compact" or "Standard" or "Relaxed"
+                ? settings.PanelSizePreset
+                : "Standard";
 
             return new AppSettings
             {
@@ -78,7 +81,8 @@ namespace TrayDrop.Services
                 IndicatorOpacity = Math.Clamp(settings.IndicatorOpacity, 0.2, 1.0),
                 IndicatorOffset = Math.Clamp(settings.IndicatorOffset, 0.0, 1.0),
                 PanelWidth = Math.Clamp(settings.PanelWidth, 260, 620),
-                PanelHeight = Math.Clamp(settings.PanelHeight, 360, 760)
+                PanelHeight = Math.Clamp(settings.PanelHeight, 360, 760),
+                PanelSizePreset = preset
             };
         }
     }

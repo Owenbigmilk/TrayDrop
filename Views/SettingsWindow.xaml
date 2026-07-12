@@ -97,25 +97,14 @@
                 <TextBlock Text="托盘显示" FontSize="18" FontWeight="SemiBold" />
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="展开面板宽度" />
-                    <NumberBox
-                        x:Name="PanelWidthBox"
-                        Minimum="260"
-                        Maximum="620"
-                        SmallChange="10"
-                        LargeChange="40"
-                        ValueChanged="OnSettingChanged" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="展开面板高度" />
-                    <NumberBox
-                        x:Name="PanelHeightBox"
-                        Minimum="360"
-                        Maximum="760"
-                        SmallChange="10"
-                        LargeChange="40"
-                        ValueChanged="OnSettingChanged" />
+                    <TextBlock Text="展开面板大小" />
+                    <ComboBox
+                        x:Name="PanelSizeComboBox"
+                        SelectionChanged="OnSettingChanged">
+                        <ComboBoxItem Content="紧凑" Tag="Compact" />
+                        <ComboBoxItem Content="标准" Tag="Standard" />
+                        <ComboBoxItem Content="宽松" Tag="Relaxed" />
+                    </ComboBox>
                 </StackPanel>
 
                 <StackPanel Spacing="6">
