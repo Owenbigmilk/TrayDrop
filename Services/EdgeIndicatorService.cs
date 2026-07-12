@@ -67,6 +67,16 @@ namespace TrayDrop.Services
             _edgeTrayWindow?.Collapse();
         }
 
+        public void CollapseImmediately()
+        {
+            _edgeTrayWindow?.CollapseImmediately();
+        }
+
+        public void SetSettingsOpen(bool isOpen)
+        {
+            _edgeTrayWindow?.SetSettingsOpen(isOpen);
+        }
+
         public void Dispose()
         {
             if (_disposed)

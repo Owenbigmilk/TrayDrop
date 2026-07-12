@@ -76,13 +76,15 @@ namespace TrayDrop.Services
             return new AppSettings
             {
                 IndicatorSide = side,
-                IndicatorLength = Math.Clamp(settings.IndicatorLength, 60, 260),
-                IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 3, 32),
-                IndicatorOpacity = Math.Clamp(settings.IndicatorOpacity, 0.12, 1.0),
+                IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 2, 36),
                 IndicatorOffset = Math.Clamp(settings.IndicatorOffset, 0.0, 1.0),
-                PanelWidth = Math.Clamp(settings.PanelWidth, 260, 620),
-                PanelHeight = Math.Clamp(settings.PanelHeight, 360, 760),
-                PanelSizePreset = preset
+                PanelWidth = Math.Clamp(settings.PanelWidth, 260, 1600),
+                PanelHeight = Math.Clamp(settings.PanelHeight, 360, 900),
+                PanelSizePreset = preset,
+                SettingsWindowLeft = settings.SettingsWindowLeft,
+                SettingsWindowTop = settings.SettingsWindowTop,
+                SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 460, 1200),
+                SettingsWindowHeight = Math.Clamp(settings.SettingsWindowHeight, 640, 1000)
             };
         }
     }

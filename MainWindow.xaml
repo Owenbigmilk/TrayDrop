@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="FileTray">
+    Title="FileTray 暂寄">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -167,7 +167,7 @@
 
                 <TextBlock
                     Grid.Row="2"
-                    Text="FileTray"
+                    Text="FileTray 暂寄"
                     FontSize="12"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"

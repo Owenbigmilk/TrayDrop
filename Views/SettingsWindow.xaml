@@ -13,16 +13,26 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <ScrollViewer>
+    <Grid
+        x:Name="SettingsContent"
+        MinWidth="460"
+        MinHeight="640"
+        Loaded="OnSettingsContentLoaded">
+    <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalContentAlignment="Stretch"
+        VerticalScrollBarVisibility="Auto">
         <StackPanel
             Padding="24"
-            Spacing="22">
+            Spacing="22"
+            HorizontalAlignment="Stretch">
             <StackPanel.Resources>
                 <Style TargetType="TextBlock">
                     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
                 </Style>
                 <Style TargetType="ComboBox">
                     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
                 </Style>
                 <Style TargetType="ComboBoxItem">
                     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
@@ -30,11 +40,14 @@
                 <Style TargetType="Button">
                     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
                 </Style>
+                <Style TargetType="Slider">
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
+                </Style>
             </StackPanel.Resources>
             <StackPanel Spacing="4">
                 <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" />
                 <TextBlock
-                    Text="FileTray / 托一下"
+                    Text="FileTray 暂寄"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
 
@@ -51,32 +64,12 @@
                 </StackPanel>
 
                 <StackPanel Spacing="6">
-                    <TextBlock Text="长度" />
-                    <Slider
-                        x:Name="LengthSlider"
-                        Minimum="60"
-                        Maximum="260"
-                        StepFrequency="1"
-                        ValueChanged="OnSettingChanged" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
                     <TextBlock Text="厚度" />
                     <Slider
                         x:Name="ThicknessSlider"
-                        Minimum="3"
-                        Maximum="32"
+                        Minimum="2"
+                        Maximum="36"
                         StepFrequency="1"
-                        ValueChanged="OnSettingChanged" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="不透明度" />
-                    <Slider
-                        x:Name="OpacitySlider"
-                        Minimum="0.12"
-                        Maximum="1"
-                        StepFrequency="0.01"
                         ValueChanged="OnSettingChanged" />
                 </StackPanel>
 
@@ -120,10 +113,11 @@
 
             <StackPanel Spacing="4">
                 <TextBlock Text="关于" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Text="FileTray" />
-                <TextBlock Text="TrayDrop / 托一下" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock Text="FileTray 暂寄" />
+                <TextBlock Text="作者 Junwei Wen" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <TextBlock Text="即用即走，不打扰" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </Window>

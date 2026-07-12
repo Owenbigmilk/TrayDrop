@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="FileTray"
+    Title="FileTray 暂寄"
     xml:lang="zh-CN">
 
     <Grid
@@ -31,18 +31,27 @@
 
         <Border
             x:Name="CollapsedHandle"
-            CornerRadius="6"
-            Background="{ThemeResource AccentFillColorDefaultBrush}"
-            Opacity="0.56" />
+            CornerRadius="18"
+            Opacity="0.56">
+            <Border.Background>
+                <SolidColorBrush Color="{ThemeResource SystemAccentColor}" />
+            </Border.Background>
+        </Border>
 
         <Border
             x:Name="ExpandedPanel"
             Padding="24,10,24,16"
-            CornerRadius="28"
-            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+            CornerRadius="30"
             BorderThickness="0"
             Opacity="0"
             Visibility="Collapsed">
+            <Border.Background>
+                <AcrylicBrush
+                    TintColor="#F7F7F7"
+                    TintOpacity="0.84"
+                    TintLuminosityOpacity="0.92"
+                    FallbackColor="#F7F7F7" />
+            </Border.Background>
             <Grid RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -372,11 +381,34 @@
 
                 <TextBlock
                     Grid.Row="2"
-                    Text="FileTray"
+                    Text="FileTray 暂寄"
                     FontSize="12"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                     HorizontalAlignment="Center" />
+
+                <Border
+                    x:Name="TopResizeZone"
+                    Grid.RowSpan="3"
+                    Height="8"
+                    Margin="-24,-10,-24,0"
+                    Background="Transparent"
+                    VerticalAlignment="Top"
+                    PointerPressed="OnVerticalResizePointerPressed"
+                    PointerMoved="OnVerticalResizePointerMoved"
+                    PointerReleased="OnVerticalResizePointerReleased"
+                    PointerCanceled="OnVerticalResizePointerReleased" />
+                <Border
+                    x:Name="BottomResizeZone"
+                    Grid.RowSpan="3"
+                    Height="8"
+                    Margin="-24,0,-24,-16"
+                    Background="Transparent"
+                    VerticalAlignment="Bottom"
+                    PointerPressed="OnVerticalResizePointerPressed"
+                    PointerMoved="OnVerticalResizePointerMoved"
+                    PointerReleased="OnVerticalResizePointerReleased"
+                    PointerCanceled="OnVerticalResizePointerReleased" />
             </Grid>
         </Border>
     </Grid>

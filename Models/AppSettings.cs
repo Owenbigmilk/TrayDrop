@@ -4,11 +4,7 @@ namespace TrayDrop.Models
     {
         public string IndicatorSide { get; set; } = "Right";
 
-        public double IndicatorLength { get; set; } = 168;
-
         public double IndicatorThickness { get; set; } = 12;
-
-        public double IndicatorOpacity { get; set; } = 0.56;
 
         public double IndicatorOffset { get; set; } = 0.5;
 
@@ -18,18 +14,28 @@ namespace TrayDrop.Models
 
         public string PanelSizePreset { get; set; } = "Standard";
 
+        public int SettingsWindowLeft { get; set; } = -1;
+
+        public int SettingsWindowTop { get; set; } = -1;
+
+        public int SettingsWindowWidth { get; set; } = 520;
+
+        public int SettingsWindowHeight { get; set; } = 720;
+
         public AppSettings Clone()
         {
             return new AppSettings
             {
                 IndicatorSide = IndicatorSide,
-                IndicatorLength = IndicatorLength,
                 IndicatorThickness = IndicatorThickness,
-                IndicatorOpacity = IndicatorOpacity,
                 IndicatorOffset = IndicatorOffset,
                 PanelWidth = PanelWidth,
                 PanelHeight = PanelHeight,
-                PanelSizePreset = PanelSizePreset
+                PanelSizePreset = PanelSizePreset,
+                SettingsWindowLeft = SettingsWindowLeft,
+                SettingsWindowTop = SettingsWindowTop,
+                SettingsWindowWidth = SettingsWindowWidth,
+                SettingsWindowHeight = SettingsWindowHeight
             };
         }
     }

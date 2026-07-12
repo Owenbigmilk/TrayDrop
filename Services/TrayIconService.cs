@@ -32,7 +32,7 @@ namespace TrayDrop.Services
             {
                 ContextMenuStrip = _contextMenu,
                 Icon = SystemIcons.Application,
-                Text = "托一下 TrayDrop",
+                Text = "FileTray 暂寄",
                 Visible = true
             };
 

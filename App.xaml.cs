@@ -17,6 +17,7 @@ namespace TrayDrop
         private bool _isTrayFlyoutOpen;
         private bool _isExternalDragActive;
         private bool _isInternalReorderActive;
+        private bool _isSettingsOpen;
 
         public App()
         {
@@ -71,15 +72,16 @@ namespace TrayDrop
         private void ShowSettings()
         {
             _collapseTimer.Stop();
-            _isTrayFlyoutOpen = true;
+            _isSettingsOpen = true;
+            _edgeIndicatorService?.SetSettingsOpen(true);
             if (_settingsWindow is null)
             {
                 _settingsWindow = new SettingsWindow(_settingsService);
                 _settingsWindow.Closed += (_, _) =>
                 {
                     _settingsWindow = null;
-                    _isTrayFlyoutOpen = false;
-                    ScheduleCollapse();
+                    _isSettingsOpen = false;
+                    _edgeIndicatorService?.SetSettingsOpen(false);
                 };
             }
 
@@ -107,7 +109,10 @@ namespace TrayDrop
         {
             _isPointerOverSurface = true;
             _collapseTimer.Stop();
-            _edgeIndicatorService?.Expand();
+            if (!_isSettingsOpen)
+            {
+                _edgeIndicatorService?.Expand();
+            }
         }
 
         private void OnSurfacePointerExited(object? sender, EventArgs e)
@@ -130,6 +135,11 @@ namespace TrayDrop
 
         private void OnExternalDragStarted(object? sender, EventArgs e)
         {
+            if (_isSettingsOpen)
+            {
+                return;
+            }
+
             _isExternalDragActive = true;
             _collapseTimer.Stop();
             _edgeIndicatorService?.Expand();
@@ -151,7 +161,8 @@ namespace TrayDrop
         {
             _collapseTimer.Stop();
 
-            if (!_isPointerOverSurface && !_isTrayFlyoutOpen && !_isExternalDragActive && !_isInternalReorderActive)
+            if (!_isPointerOverSurface && !_isTrayFlyoutOpen && !_isExternalDragActive &&
+                !_isInternalReorderActive && !_isSettingsOpen)
             {
                 _edgeIndicatorService?.Collapse();
             }
