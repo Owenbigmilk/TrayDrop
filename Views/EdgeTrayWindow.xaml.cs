@@ -1,5 +1,6 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -189,6 +190,7 @@ namespace TrayDrop.Views
             if (expanding)
             {
                 _isExpanded = true;
+                ExpandedPanel.Visibility = Visibility.Visible;
             }
 
             _animationTimer.Start();
@@ -218,10 +220,15 @@ namespace TrayDrop.Views
             {
                 _animationTimer.Stop();
                 _appWindow.MoveAndResize(_animationTo);
-                ExpandedPanel.Opacity = _isExpanding ? 1 : 0;
-                CollapsedHandle.Opacity = _isExpanding ? 0 : _settings.IndicatorOpacity;
-                ExpandedPanel.CornerRadius = new CornerRadius(_isExpanding ? 28 : 7);
                 _isExpanded = _isExpanding;
+                if (_isExpanding)
+                {
+                    EnsureExpandedVisualState();
+                }
+                else
+                {
+                    EnsureCollapsedVisualState();
+                }
             }
         }
 
@@ -272,8 +279,7 @@ namespace TrayDrop.Views
         private void MoveToCollapsedBounds()
         {
             _appWindow.MoveAndResize(GetCollapsedBounds());
-            ExpandedPanel.Opacity = 0;
-            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
+            EnsureCollapsedVisualState();
         }
 
         private int GetCollapsedHitThickness()
@@ -312,8 +318,7 @@ namespace TrayDrop.Views
             if (_isExpanded)
             {
                 _appWindow.MoveAndResize(GetExpandedBounds());
-                ExpandedPanel.Opacity = 1;
-                CollapsedHandle.Opacity = 0;
+                EnsureExpandedVisualState();
             }
             else
             {
@@ -392,6 +397,11 @@ namespace TrayDrop.Views
             _isDraggingPositionHandle = true;
             PositionHandle.CapturePointer(e.Pointer);
             _animationTimer.Stop();
+            if (_isExpanded)
+            {
+                EnsureExpandedVisualState();
+            }
+
             e.Handled = true;
         }
 
@@ -613,7 +623,6 @@ namespace TrayDrop.Views
             var hasItems = _trayItems.Count > 0;
             EmptyStateContainer.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
             ItemsContainer.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
-            UpdateMoveStates();
         }
 
         private void OnClearItemsClicked(object sender, RoutedEventArgs e)
@@ -635,50 +644,53 @@ namespace TrayDrop.Views
             }
         }
 
-        private void OnMoveItemUpClicked(object sender, RoutedEventArgs e)
+        private void OnPreviewItemClicked(object sender, RoutedEventArgs e)
         {
-            MoveItem(sender, -1);
+            // Preview will become a real detail surface in a later sprint.
         }
 
-        private void OnMoveItemDownClicked(object sender, RoutedEventArgs e)
+        private void OnCopyPathClicked(object sender, RoutedEventArgs e)
         {
-            MoveItem(sender, 1);
+            var item = GetItemFromSender(sender);
+            if (item is null || string.IsNullOrWhiteSpace(item.SourcePath))
+            {
+                return;
+            }
+
+            var dataPackage = new DataPackage();
+            dataPackage.SetText(item.SourcePath);
+            Clipboard.SetContent(dataPackage);
+            Clipboard.Flush();
         }
 
-        private void MoveItem(object sender, int direction)
+        private void OnOpenLocationClicked(object sender, RoutedEventArgs e)
+        {
+            // Opening Explorer is intentionally deferred until item actions are hardened.
+        }
+
+        private void OnTrayItemClicked(object sender, ItemClickEventArgs e)
+        {
+            // Single-click is reserved for future preview. It should not open files.
+        }
+
+        private void OnTrayItemsDragStarting(object sender, DragItemsStartingEventArgs e)
+        {
+            _sortMode = "Custom";
+        }
+
+        private TrayItem? GetItemFromSender(object sender)
         {
             if (sender is not FrameworkElement { Tag: string id })
             {
-                return;
+                return null;
             }
 
-            var movingItem = _trayItems.FirstOrDefault(item => item.Id == id);
-            if (movingItem is null)
-            {
-                return;
-            }
-
-            var oldIndex = _trayItems.IndexOf(movingItem);
-            if (oldIndex < 0)
-            {
-                return;
-            }
-
-            var newIndex = oldIndex + direction;
-            if (newIndex < 0 || newIndex >= _trayItems.Count)
-            {
-                return;
-            }
-
-            _sortMode = "Custom";
-            _trayItems.Move(oldIndex, newIndex);
-            UpdateMoveStates();
+            return _trayItems.FirstOrDefault(candidate => candidate.Id == id);
         }
 
         private void OnCustomOrderClicked(object sender, RoutedEventArgs e)
         {
             _sortMode = "Custom";
-            UpdateMoveStates();
         }
 
         private void OnNewestFirstClicked(object sender, RoutedEventArgs e)
@@ -728,17 +740,24 @@ namespace TrayDrop.Views
             {
                 _trayItems.Add(item);
             }
-
-            UpdateMoveStates();
         }
 
-        private void UpdateMoveStates()
+        private void EnsureExpandedVisualState()
         {
-            for (var index = 0; index < _trayItems.Count; index++)
-            {
-                _trayItems[index].CanMoveUp = index > 0;
-                _trayItems[index].CanMoveDown = index < _trayItems.Count - 1;
-            }
+            ExpandedPanel.Visibility = Visibility.Visible;
+            ExpandedPanel.Opacity = 1;
+            ExpandedPanel.CornerRadius = new CornerRadius(28);
+            CollapsedHandle.Opacity = 0;
+            DropStateTint.Opacity = _isExternalDragActive ? DropStateTint.Opacity : 0;
+        }
+
+        private void EnsureCollapsedVisualState()
+        {
+            ApplySettingsToVisuals();
+            ExpandedPanel.Opacity = 0;
+            ExpandedPanel.Visibility = Visibility.Collapsed;
+            ExpandedPanel.CornerRadius = new CornerRadius(7);
+            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
         }
 
         private nint WindowSubclassProc(
@@ -766,13 +785,12 @@ namespace TrayDrop.Views
             if (message == WmEnterSizeMove && _isExpanded)
             {
                 _animationTimer.Stop();
-                ExpandedPanel.Opacity = 1;
-                CollapsedHandle.Opacity = 0;
-                DropStateTint.Opacity = 0;
+                EnsureExpandedVisualState();
             }
 
             if (message == WmExitSizeMove && _isExpanded)
             {
+                EnsureExpandedVisualState();
                 _expandedWidth = Math.Max(MinExpandedWidth, _appWindow.Size.Width);
                 _expandedHeight = Math.Max(MinExpandedHeight, _appWindow.Size.Height);
                 var updated = _settings.Clone();

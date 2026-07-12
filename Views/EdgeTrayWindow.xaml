@@ -6,7 +6,8 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="FileTray">
+    Title="FileTray"
+    xml:lang="zh-CN">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -17,6 +18,9 @@
         AllowDrop="True"
         Background="Transparent">
         <Grid.Resources>
+            <Style TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+            </Style>
             <Style x:Key="TrayIconButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="36" />
                 <Setter Property="Height" Value="36" />
@@ -109,11 +113,27 @@
                                     Placement="Bottom"
                                     Opened="OnTrayFlyoutOpened"
                                     Closed="OnTrayFlyoutClosed">
-                                    <MenuFlyoutItem Text="自定义顺序" Click="OnCustomOrderClicked" />
+                                    <MenuFlyoutItem
+                                        Text="自定义顺序"
+                                        Click="OnCustomOrderClicked"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN" />
                                     <MenuFlyoutSeparator />
-                                    <MenuFlyoutItem Text="最新在前" Click="OnNewestFirstClicked" />
-                                    <MenuFlyoutItem Text="最早在前" Click="OnOldestFirstClicked" />
-                                    <MenuFlyoutItem Text="按文件类型分组" Click="OnGroupByTypeClicked" />
+                                    <MenuFlyoutItem
+                                        Text="最新在前"
+                                        Click="OnNewestFirstClicked"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN" />
+                                    <MenuFlyoutItem
+                                        Text="最早在前"
+                                        Click="OnOldestFirstClicked"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN" />
+                                    <MenuFlyoutItem
+                                        Text="按文件类型分组"
+                                        Click="OnGroupByTypeClicked"
+                                        FontFamily="Microsoft YaHei UI"
+                                        Language="zh-CN" />
                                 </MenuFlyout>
                             </Button.Flyout>
                             <FontIcon FontSize="16" Glyph="&#xE700;" />
@@ -193,15 +213,69 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl x:Name="TrayItemsList">
-                                <ItemsControl.ItemTemplate>
+                        <ListView
+                            x:Name="TrayItemsList"
+                            AllowDrop="True"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            CanDragItems="True"
+                            CanReorderItems="True"
+                            IsItemClickEnabled="True"
+                            ItemClick="OnTrayItemClicked"
+                            ReorderMode="Enabled"
+                            SelectionMode="None"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                            DragItemsStarting="OnTrayItemsDragStarting">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="0,0,0,10" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="CornerRadius" Value="18" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
                                     <DataTemplate>
                                         <Border
-                                            Margin="0,0,0,10"
                                             Padding="14"
                                             CornerRadius="18"
                                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                            <Border.ContextFlyout>
+                                                <MenuFlyout
+                                                    Placement="Bottom"
+                                                    Opened="OnTrayFlyoutOpened"
+                                                    Closed="OnTrayFlyoutClosed">
+                                                    <MenuFlyoutItem
+                                                        Text="预览"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnPreviewItemClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                    <MenuFlyoutSeparator />
+                                                    <MenuFlyoutItem
+                                                        Text="复制路径"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnCopyPathClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                    <MenuFlyoutItem
+                                                        Text="打开所在位置"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnOpenLocationClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                    <MenuFlyoutSeparator />
+                                                    <MenuFlyoutItem
+                                                        Text="移除"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnRemoveItemClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                </MenuFlyout>
+                                            </Border.ContextFlyout>
                                             <Grid ColumnSpacing="12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="42" />
@@ -233,51 +307,25 @@
                                                         TextTrimming="CharacterEllipsis" />
                                                 </StackPanel>
 
-                                                <StackPanel
+                                                <Button
                                                     Grid.Column="2"
-                                                    Orientation="Horizontal"
-                                                    Spacing="2"
+                                                    Width="32"
+                                                    Height="32"
+                                                    MinWidth="32"
+                                                    Padding="0"
+                                                    CornerRadius="16"
+                                                    Tag="{Binding Id}"
+                                                    Click="OnRemoveItemClicked"
+                                                    AutomationProperties.Name="移除"
+                                                    ToolTipService.ToolTip="移除"
                                                     VerticalAlignment="Center">
-                                                    <Button
-                                                        Width="30"
-                                                        Height="30"
-                                                        MinWidth="30"
-                                                        Padding="0"
-                                                        Tag="{Binding Id}"
-                                                        IsEnabled="{Binding CanMoveUp}"
-                                                        Click="OnMoveItemUpClicked"
-                                                        ToolTipService.ToolTip="上移">
-                                                        <FontIcon FontSize="12" Glyph="&#xE74A;" />
-                                                    </Button>
-                                                    <Button
-                                                        Width="30"
-                                                        Height="30"
-                                                        MinWidth="30"
-                                                        Padding="0"
-                                                        Tag="{Binding Id}"
-                                                        IsEnabled="{Binding CanMoveDown}"
-                                                        Click="OnMoveItemDownClicked"
-                                                        ToolTipService.ToolTip="下移">
-                                                        <FontIcon FontSize="12" Glyph="&#xE74B;" />
-                                                    </Button>
-                                                    <Button
-                                                        Width="30"
-                                                        Height="30"
-                                                        MinWidth="30"
-                                                        Padding="0"
-                                                        Tag="{Binding Id}"
-                                                        Click="OnRemoveItemClicked"
-                                                        AutomationProperties.Name="移除"
-                                                        ToolTipService.ToolTip="移除">
-                                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
-                                                    </Button>
-                                                </StackPanel>
+                                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                                </Button>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                            </ListView.ItemTemplate>
+                        </ListView>
 
                         <Button
                             Grid.Row="1"

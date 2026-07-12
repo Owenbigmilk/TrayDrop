@@ -6,14 +6,31 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="设置">
+    Title="设置"
+    xml:lang="zh-CN">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
     <ScrollViewer>
-        <StackPanel Padding="24" Spacing="22">
+        <StackPanel
+            Padding="24"
+            Spacing="22">
+            <StackPanel.Resources>
+                <Style TargetType="TextBlock">
+                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                </Style>
+                <Style TargetType="ComboBox">
+                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                </Style>
+                <Style TargetType="ComboBoxItem">
+                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                </Style>
+                <Style TargetType="Button">
+                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                </Style>
+            </StackPanel.Resources>
             <StackPanel Spacing="4">
                 <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" />
                 <TextBlock
