@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using TrayDrop.Models;
+
+namespace TrayDrop.Services
+{
+    public sealed class AppSettingsService
+    {
+        private readonly string _settingsPath;
+
+        public AppSettingsService()
+        {
+            var settingsDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "TrayDrop");
+            Directory.CreateDirectory(settingsDirectory);
+            _settingsPath = Path.Combine(settingsDirectory, "settings.json");
+            Current = Load();
+        }
+
+        public event EventHandler<AppSettings>? SettingsChanged;
+
+        public AppSettings Current { get; private set; }
+
+        public void Save(AppSettings settings)
+        {
+            Current = Sanitize(settings);
+
+            try
+            {
+                var json = JsonSerializer.Serialize(
+                    Current,
+                    new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(_settingsPath, json);
+            }
+            catch
+            {
+                // Settings persistence should never break the tray.
+            }
+
+            SettingsChanged?.Invoke(this, Current.Clone());
+        }
+
+        private AppSettings Load()
+        {
+            try
+            {
+                if (File.Exists(_settingsPath))
+                {
+                    var json = File.ReadAllText(_settingsPath);
+                    var settings = JsonSerializer.Deserialize<AppSettings>(json);
+                    if (settings is not null)
+                    {
+                        return Sanitize(settings);
+                    }
+                }
+            }
+            catch
+            {
+                // Fall back to defaults if the file is missing, invalid, or inaccessible.
+            }
+
+            return new AppSettings();
+        }
+
+        private static AppSettings Sanitize(AppSettings settings)
+        {
+            var side = settings.IndicatorSide is "Left" or "Right" or "Top"
+                ? settings.IndicatorSide
+                : "Right";
+
+            return new AppSettings
+            {
+                IndicatorSide = side,
+                IndicatorLength = Math.Clamp(settings.IndicatorLength, 80, 260),
+                IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 8, 24),
+                IndicatorOpacity = Math.Clamp(settings.IndicatorOpacity, 0.2, 1.0),
+                IndicatorOffset = Math.Clamp(settings.IndicatorOffset, 0.0, 1.0),
+                PanelWidth = Math.Clamp(settings.PanelWidth, 260, 620),
+                PanelHeight = Math.Clamp(settings.PanelHeight, 360, 760)
+            };
+        }
+    }
+}

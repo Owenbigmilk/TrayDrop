@@ -69,14 +69,15 @@
                     </Grid.ColumnDefinitions>
 
                     <Border
+                        x:Name="PositionHandle"
                         Grid.ColumnSpan="3"
                         Width="34"
-                        Height="4"
+                        Height="5"
                         Margin="0,0,0,4"
-                        CornerRadius="2"
+                        CornerRadius="3"
                         HorizontalAlignment="Center"
                         Background="{ThemeResource ControlStrokeColorDefaultBrush}"
-                        Opacity="0.45" />
+                        Opacity="0.68" />
 
                     <StackPanel
                         Grid.Row="1"
@@ -140,6 +141,7 @@
 
                 <Grid Grid.Row="1">
                     <StackPanel
+                        x:Name="EmptyStateContainer"
                         Margin="16,0"
                         MaxWidth="260"
                         Spacing="12"
@@ -168,7 +170,7 @@
                                 HorizontalAlignment="Center" />
                             <TextBlock
                                 x:Name="StateSubtitle"
-                                Text="将文件拖拽至此处保存到 FileTray"
+                                Text="将文件拖拽至此处以暂存至 FileTray"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextAlignment="Center"
@@ -176,6 +178,69 @@
                                 MaxLines="3" />
                         </StackPanel>
                     </StackPanel>
+
+                    <Grid
+                        x:Name="ItemsContainer"
+                        Visibility="Collapsed"
+                        RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="TrayItemsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Margin="0,0,0,10"
+                                            Padding="14"
+                                            CornerRadius="18"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                            <Grid ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="42" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <Border
+                                                    Width="42"
+                                                    Height="42"
+                                                    CornerRadius="14"
+                                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                                    <FontIcon
+                                                        FontSize="22"
+                                                        Glyph="{Binding IconGlyph}"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                </Border>
+
+                                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                    <TextBlock
+                                                        Text="{Binding DisplayName}"
+                                                        FontSize="15"
+                                                        FontWeight="SemiBold"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock
+                                                        Text="{Binding AddedAtText}"
+                                                        FontSize="12"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Button
+                            Grid.Row="1"
+                            Content="清空"
+                            HorizontalAlignment="Center"
+                            Padding="24,8"
+                            CornerRadius="18"
+                            Click="OnClearItemsClicked" />
+                    </Grid>
                 </Grid>
 
                 <TextBlock

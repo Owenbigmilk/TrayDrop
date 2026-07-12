@@ -16,13 +16,15 @@ namespace TrayDrop.Services
             DispatcherQueue dispatcherQueue,
             Action showTrayPreview,
             Action hideTrayPreview,
+            Action showSettings,
             Action exitApplication)
         {
             _dispatcherQueue = dispatcherQueue;
 
             _contextMenu = new ContextMenuStrip();
-            _contextMenu.Items.Add(CreateMenuItem("显示托盘预览", showTrayPreview));
-            _contextMenu.Items.Add(CreateMenuItem("隐藏托盘预览", hideTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("显示 FileTray", showTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("隐藏 FileTray", hideTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("设置", showSettings));
             _contextMenu.Items.Add(new ToolStripSeparator());
             _contextMenu.Items.Add(CreateMenuItem("退出", exitApplication));
 

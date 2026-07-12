@@ -1,17 +1,22 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Storage;
 using WinRT.Interop;
+using TrayDrop.Models;
+using TrayDrop.Services;
 
 namespace TrayDrop.Views
 {
     public sealed partial class EdgeTrayWindow : Window
     {
-        private const int CollapsedWidth = 14;
-        private const int CollapsedHeight = 168;
         private const int DefaultExpandedWidth = 320;
         private const int DefaultExpandedHeight = 560;
         private const int MinExpandedWidth = 260;
@@ -28,6 +33,8 @@ namespace TrayDrop.Views
         private const int DwmwcpRound = 2;
         private const int WmNcHitTest = 0x0084;
         private const int WmGetMinMaxInfo = 0x0024;
+        private const int WmEnterSizeMove = 0x0231;
+        private const int WmExitSizeMove = 0x0232;
         private const int HtClient = 1;
         private const int HtLeft = 10;
         private const int HtRight = 11;
@@ -49,6 +56,8 @@ namespace TrayDrop.Views
         private static readonly nuint ResizeSubclassId = 2;
 
         private readonly AppWindow _appWindow;
+        private readonly AppSettingsService _settingsService;
+        private readonly ObservableCollection<TrayItem> _trayItems = new();
         private readonly nint _windowHandle;
         private readonly DispatcherTimer _animationTimer;
         private readonly DispatcherTimer _dragLeaveTimer;
@@ -60,8 +69,10 @@ namespace TrayDrop.Views
         private bool _isExpanded;
         private bool _isExpanding;
         private bool _isExternalDragActive;
+        private bool _isDraggingPositionHandle;
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
+        private AppSettings _settings;
 
         public event EventHandler? SurfacePointerEntered;
         public event EventHandler? SurfacePointerExited;
@@ -70,9 +81,14 @@ namespace TrayDrop.Views
         public event EventHandler? ExternalDragStarted;
         public event EventHandler? ExternalDragEnded;
 
-        public EdgeTrayWindow()
+        public EdgeTrayWindow(AppSettingsService settingsService)
         {
             InitializeComponent();
+            _settingsService = settingsService;
+            _settings = _settingsService.Current.Clone();
+            _expandedWidth = _settings.PanelWidth;
+            _expandedHeight = _settings.PanelHeight;
+            TrayItemsList.ItemsSource = _trayItems;
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(null);
@@ -84,6 +100,7 @@ namespace TrayDrop.Views
             ConfigurePresenter();
             HideFromTaskbar();
             SetRoundedCorners();
+            ApplySettingsToVisuals();
             MoveToCollapsedBounds();
             SetAlwaysOnTop();
 
@@ -97,6 +114,11 @@ namespace TrayDrop.Views
             SurfaceRoot.DragOver += OnExternalDragOver;
             SurfaceRoot.DragLeave += OnExternalDragLeave;
             SurfaceRoot.Drop += OnExternalDrop;
+            PositionHandle.PointerPressed += OnPositionHandlePointerPressed;
+            PositionHandle.PointerMoved += OnPositionHandlePointerMoved;
+            PositionHandle.PointerReleased += OnPositionHandlePointerReleased;
+            PositionHandle.PointerCanceled += OnPositionHandlePointerReleased;
+            _settingsService.SettingsChanged += OnSettingsChanged;
 
             _animationTimer = new DispatcherTimer
             {
@@ -188,7 +210,7 @@ namespace TrayDrop.Views
 
             var expandedOpacity = _isExpanding ? progress : 1 - progress;
             ExpandedPanel.Opacity = expandedOpacity;
-            CollapsedHandle.Opacity = Math.Max(0, 0.56 * (1 - expandedOpacity));
+            CollapsedHandle.Opacity = Math.Max(0, _settings.IndicatorOpacity * (1 - expandedOpacity));
             ExpandedPanel.CornerRadius = new CornerRadius(Lerp(7, 28, expandedOpacity));
 
             if (rawProgress >= 1)
@@ -196,7 +218,7 @@ namespace TrayDrop.Views
                 _animationTimer.Stop();
                 _appWindow.MoveAndResize(_animationTo);
                 ExpandedPanel.Opacity = _isExpanding ? 1 : 0;
-                CollapsedHandle.Opacity = _isExpanding ? 0 : 0.56;
+                CollapsedHandle.Opacity = _isExpanding ? 0 : _settings.IndicatorOpacity;
                 ExpandedPanel.CornerRadius = new CornerRadius(_isExpanding ? 28 : 7);
                 _isExpanded = _isExpanding;
             }
@@ -208,8 +230,20 @@ namespace TrayDrop.Views
             var screenHeight = GetSystemMetrics(SmCyScreen);
             var width = Math.Max(MinExpandedWidth, _expandedWidth);
             var height = Math.Max(MinExpandedHeight, _expandedHeight);
-            var x = Math.Max(0, screenWidth - width - RightInset);
-            var y = Math.Max(0, (screenHeight - height) / 2);
+
+            var x = _settings.IndicatorSide switch
+            {
+                "Left" => RightInset,
+                "Top" => Lerp(0, Math.Max(0, screenWidth - width), _settings.IndicatorOffset),
+                _ => Math.Max(0, screenWidth - width - RightInset)
+            };
+
+            var y = _settings.IndicatorSide switch
+            {
+                "Top" => RightInset,
+                _ => Lerp(0, Math.Max(0, screenHeight - height), _settings.IndicatorOffset)
+            };
+
             return new RectInt32(x, y, width, height);
         }
 
@@ -217,16 +251,73 @@ namespace TrayDrop.Views
         {
             var screenWidth = GetSystemMetrics(SmCxScreen);
             var screenHeight = GetSystemMetrics(SmCyScreen);
-            var x = Math.Max(0, screenWidth - CollapsedWidth);
-            var y = Math.Max(0, (screenHeight - CollapsedHeight) / 2);
-            return new RectInt32(x, y, CollapsedWidth, CollapsedHeight);
+            var hitThickness = GetCollapsedHitThickness();
+            var hitLength = (int)Math.Round(_settings.IndicatorLength + 20);
+
+            if (_settings.IndicatorSide == "Top")
+            {
+                var x = Lerp(0, Math.Max(0, screenWidth - hitLength), _settings.IndicatorOffset);
+                return new RectInt32(x, 0, hitLength, hitThickness);
+            }
+
+            var y = Lerp(0, Math.Max(0, screenHeight - hitLength), _settings.IndicatorOffset);
+            var xPosition = _settings.IndicatorSide == "Left"
+                ? 0
+                : Math.Max(0, screenWidth - hitThickness);
+
+            return new RectInt32(xPosition, y, hitThickness, hitLength);
         }
 
         private void MoveToCollapsedBounds()
         {
             _appWindow.MoveAndResize(GetCollapsedBounds());
             ExpandedPanel.Opacity = 0;
-            CollapsedHandle.Opacity = 0.56;
+            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
+        }
+
+        private int GetCollapsedHitThickness()
+        {
+            return Math.Max(28, (int)Math.Round(_settings.IndicatorThickness + 16));
+        }
+
+        private void ApplySettingsToVisuals()
+        {
+            _settings = _settingsService.Current.Clone();
+            _expandedWidth = _settings.PanelWidth;
+            _expandedHeight = _settings.PanelHeight;
+
+            CollapsedHandle.Width = _settings.IndicatorSide == "Top"
+                ? _settings.IndicatorLength
+                : _settings.IndicatorThickness;
+            CollapsedHandle.Height = _settings.IndicatorSide == "Top"
+                ? _settings.IndicatorThickness
+                : _settings.IndicatorLength;
+            CollapsedHandle.Opacity = _settings.IndicatorOpacity;
+            CollapsedHandle.HorizontalAlignment = _settings.IndicatorSide == "Left"
+                ? HorizontalAlignment.Left
+                : _settings.IndicatorSide == "Right"
+                    ? HorizontalAlignment.Right
+                    : HorizontalAlignment.Center;
+            CollapsedHandle.VerticalAlignment = _settings.IndicatorSide == "Top"
+                ? VerticalAlignment.Top
+                : VerticalAlignment.Center;
+        }
+
+        private void OnSettingsChanged(object? sender, AppSettings settings)
+        {
+            _settings = settings.Clone();
+            ApplySettingsToVisuals();
+
+            if (_isExpanded)
+            {
+                _appWindow.MoveAndResize(GetExpandedBounds());
+                ExpandedPanel.Opacity = 1;
+                CollapsedHandle.Opacity = 0;
+            }
+            else
+            {
+                MoveToCollapsedBounds();
+            }
         }
 
         private static double EaseOutCubic(double value)
@@ -295,6 +386,53 @@ namespace TrayDrop.Views
             TrayFlyoutClosed?.Invoke(this, EventArgs.Empty);
         }
 
+        private void OnPositionHandlePointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            _isDraggingPositionHandle = true;
+            PositionHandle.CapturePointer(e.Pointer);
+            _animationTimer.Stop();
+            e.Handled = true;
+        }
+
+        private void OnPositionHandlePointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_isDraggingPositionHandle)
+            {
+                return;
+            }
+
+            if (!GetCursorPos(out var cursor))
+            {
+                return;
+            }
+
+            var screenWidth = GetSystemMetrics(SmCxScreen);
+            var screenHeight = GetSystemMetrics(SmCyScreen);
+            var width = _isExpanded ? _appWindow.Size.Width : GetCollapsedBounds().Width;
+            var height = _isExpanded ? _appWindow.Size.Height : GetCollapsedBounds().Height;
+
+            var offset = _settings.IndicatorSide == "Top"
+                ? (cursor.X - (width / 2.0)) / Math.Max(1, screenWidth - width)
+                : (cursor.Y - (height / 2.0)) / Math.Max(1, screenHeight - height);
+
+            var updated = _settings.Clone();
+            updated.IndicatorOffset = Math.Clamp(offset, 0, 1);
+            _settingsService.Save(updated);
+            e.Handled = true;
+        }
+
+        private void OnPositionHandlePointerReleased(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+        {
+            if (!_isDraggingPositionHandle)
+            {
+                return;
+            }
+
+            _isDraggingPositionHandle = false;
+            PositionHandle.ReleasePointerCapture(e.Pointer);
+            e.Handled = true;
+        }
+
         private void OnExternalDragEnter(object sender, DragEventArgs e)
         {
             if (!HasStorageItems(e))
@@ -336,14 +474,14 @@ namespace TrayDrop.Views
             _dragLeaveTimer.Start();
         }
 
-        private void OnExternalDrop(object sender, DragEventArgs e)
+        private async void OnExternalDrop(object sender, DragEventArgs e)
         {
             _dragLeaveTimer.Stop();
 
             if (HasStorageItems(e))
             {
                 e.AcceptedOperation = DataPackageOperation.Copy;
-                ShowDropReceivedState();
+                await AddDroppedItemsAsync(e);
             }
             else
             {
@@ -352,6 +490,65 @@ namespace TrayDrop.Views
             }
 
             EndExternalDrag();
+        }
+
+        private async Task AddDroppedItemsAsync(DragEventArgs e)
+        {
+            try
+            {
+                var storageItems = await e.DataView.GetStorageItemsAsync();
+                var addedCount = 0;
+
+                foreach (var storageItem in storageItems)
+                {
+                    var sourcePath = storageItem.Path;
+                    if (string.IsNullOrWhiteSpace(sourcePath) ||
+                        _trayItems.Any(item => string.Equals(item.SourcePath, sourcePath, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    var isFolder = storageItem is StorageFolder;
+                    _trayItems.Add(new TrayItem
+                    {
+                        DisplayName = storageItem.Name,
+                        SourcePath = sourcePath,
+                        IsFolder = isFolder,
+                        ItemTypeText = isFolder ? "文件夹" : "文件",
+                        IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
+                        AddedAt = DateTimeOffset.Now,
+                        IsMissing = false
+                    });
+                    addedCount++;
+                }
+
+                UpdateItemsView();
+
+                if (addedCount > 0)
+                {
+                    ShowDropReceivedState();
+                }
+                else
+                {
+                    ShowNormalState();
+                }
+            }
+            catch
+            {
+                ShowNormalState();
+            }
+        }
+
+        private static string GetFileGlyph(string path)
+        {
+            var extension = Path.GetExtension(path).ToLowerInvariant();
+            return extension switch
+            {
+                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" => "\uEB9F",
+                ".mp3" or ".wav" or ".flac" or ".aac" or ".m4a" => "\uEC4F",
+                ".pdf" => "\uE8A5",
+                _ => "\uE8A5"
+            };
         }
 
         private static bool HasStorageItems(DragEventArgs e)
@@ -380,30 +577,46 @@ namespace TrayDrop.Views
         private void ShowNormalState()
         {
             StateTitle.Text = "无内容";
-            StateSubtitle.Text = "将文件拖拽至此处保存到 FileTray";
+            StateSubtitle.Text = "将文件拖拽至此处以暂存至 FileTray";
             StateIcon.Glyph = "\uE8B7";
             DropStateTint.Opacity = 0;
             StateIconSurface.Opacity = 1;
+            UpdateItemsView();
         }
 
         private void ShowDragOverState()
         {
+            EmptyStateContainer.Visibility = Visibility.Visible;
+            ItemsContainer.Visibility = Visibility.Collapsed;
             StateTitle.Text = "松开放入 FileTray";
             StateSubtitle.Text = "支持文件和文件夹";
             StateIcon.Glyph = "\uE898";
-            DropStateTint.Opacity = 0.18;
+            DropStateTint.Opacity = 0.08;
             StateIconSurface.Opacity = 1;
         }
 
         private void ShowDropReceivedState()
         {
-            StateTitle.Text = "已收到";
-            StateSubtitle.Text = "下一阶段将保存文件引用";
+            StateTitle.Text = "已暂存到 FileTray";
+            StateSubtitle.Text = string.Empty;
             StateIcon.Glyph = "\uE73E";
-            DropStateTint.Opacity = 0.12;
+            DropStateTint.Opacity = 0.06;
             StateIconSurface.Opacity = 0.92;
             _dropConfirmationTimer.Stop();
             _dropConfirmationTimer.Start();
+        }
+
+        private void UpdateItemsView()
+        {
+            var hasItems = _trayItems.Count > 0;
+            EmptyStateContainer.Visibility = hasItems ? Visibility.Collapsed : Visibility.Visible;
+            ItemsContainer.Visibility = hasItems ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void OnClearItemsClicked(object sender, RoutedEventArgs e)
+        {
+            _trayItems.Clear();
+            ShowNormalState();
         }
 
         private nint WindowSubclassProc(
@@ -426,6 +639,24 @@ namespace TrayDrop.Views
             if (message == WmGetMinMaxInfo)
             {
                 ApplyMinimumTrackSize(lParam);
+            }
+
+            if (message == WmEnterSizeMove && _isExpanded)
+            {
+                _animationTimer.Stop();
+                ExpandedPanel.Opacity = 1;
+                CollapsedHandle.Opacity = 0;
+                DropStateTint.Opacity = 0;
+            }
+
+            if (message == WmExitSizeMove && _isExpanded)
+            {
+                _expandedWidth = Math.Max(MinExpandedWidth, _appWindow.Size.Width);
+                _expandedHeight = Math.Max(MinExpandedHeight, _appWindow.Size.Height);
+                var updated = _settings.Clone();
+                updated.PanelWidth = _expandedWidth;
+                updated.PanelHeight = _expandedHeight;
+                _settingsService.Save(updated);
             }
 
             return DefSubclassProc(hWnd, message, wParam, lParam);
@@ -546,6 +777,9 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetWindowRect(nint hWnd, out Rect lpRect);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool GetCursorPos(out NativePoint lpPoint);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
         private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);

@@ -679,6 +679,32 @@ Manual tests:
 - Move away and confirm it collapses safely after drag ends.
 - Drop a file and confirm no crash and no permanent storage.
 
+### Stage 4.5: Basic Settings and In-Memory Drop Display
+
+Goal:
+
+- Make drops visibly useful without implementing persistent tray items or drag-out yet.
+
+Scope:
+
+- Add `设置` to the notification area menu.
+- Add a small native WinUI settings window.
+- Persist handle geometry, opacity, edge offset, and expanded panel size as JSON.
+- Keep the visible edge handle subtle while using a larger transparent hit area.
+- Let the top handle adjust edge position along the current edge.
+- Accept dropped files and folders into an in-memory list.
+- Display dropped items as clean FileTray cards.
+- Prevent duplicate paths in the in-memory list.
+- Keep dropped item list non-persistent.
+
+Manual tests:
+
+- Drop files and folders and confirm cards appear immediately.
+- Drop the same path twice and confirm it is not duplicated.
+- Resize the panel, restart, and confirm size is restored.
+- Change handle settings and confirm they apply and persist.
+- Use `清空` to clear only the in-memory list.
+
 ### Stage 5: Accept Files and Folders into the Tray
 
 Goal:

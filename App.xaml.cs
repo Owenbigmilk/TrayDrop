@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using System;
 using TrayDrop.Services;
+using TrayDrop.Views;
 
 namespace TrayDrop
 {
@@ -9,6 +10,8 @@ namespace TrayDrop
     {
         private TrayIconService? _trayIconService;
         private EdgeIndicatorService? _edgeIndicatorService;
+        private SettingsWindow? _settingsWindow;
+        private readonly AppSettingsService _settingsService;
         private readonly DispatcherTimer _collapseTimer;
         private bool _isPointerOverSurface;
         private bool _isTrayFlyoutOpen;
@@ -17,6 +20,7 @@ namespace TrayDrop
         public App()
         {
             InitializeComponent();
+            _settingsService = new AppSettingsService();
 
             _collapseTimer = new DispatcherTimer
             {
@@ -31,11 +35,12 @@ namespace TrayDrop
                 DispatcherQueue.GetForCurrentThread(),
                 ShowTrayPreview,
                 HideTrayPreview,
+                ShowSettings,
                 ExitApplication);
 
             if (_edgeIndicatorService is null)
             {
-                _edgeIndicatorService = new EdgeIndicatorService();
+                _edgeIndicatorService = new EdgeIndicatorService(_settingsService);
                 _edgeIndicatorService.SurfacePointerEntered += OnSurfacePointerEntered;
                 _edgeIndicatorService.SurfacePointerExited += OnSurfacePointerExited;
                 _edgeIndicatorService.TrayFlyoutOpened += OnTrayFlyoutOpened;
@@ -57,6 +62,17 @@ namespace TrayDrop
         {
             _collapseTimer.Stop();
             _edgeIndicatorService?.Collapse();
+        }
+
+        private void ShowSettings()
+        {
+            if (_settingsWindow is null)
+            {
+                _settingsWindow = new SettingsWindow(_settingsService);
+                _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            }
+
+            _settingsWindow.Activate();
         }
 
         private void OnSurfacePointerEntered(object? sender, EventArgs e)
@@ -129,6 +145,8 @@ namespace TrayDrop
 
             _edgeIndicatorService?.Dispose();
             _edgeIndicatorService = null;
+            _settingsWindow?.Close();
+            _settingsWindow = null;
             _trayIconService?.Dispose();
             _trayIconService = null;
             Exit();

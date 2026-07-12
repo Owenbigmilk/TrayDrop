@@ -5,8 +5,14 @@ namespace TrayDrop.Services
 {
     public sealed class EdgeIndicatorService : IDisposable
     {
+        private readonly AppSettingsService _settingsService;
         private EdgeTrayWindow? _edgeTrayWindow;
         private bool _disposed;
+
+        public EdgeIndicatorService(AppSettingsService settingsService)
+        {
+            _settingsService = settingsService;
+        }
 
         public event EventHandler? SurfacePointerEntered;
         public event EventHandler? SurfacePointerExited;
@@ -24,7 +30,7 @@ namespace TrayDrop.Services
 
             if (_edgeTrayWindow is null)
             {
-                _edgeTrayWindow = new EdgeTrayWindow();
+                _edgeTrayWindow = new EdgeTrayWindow(_settingsService);
                 _edgeTrayWindow.SurfacePointerEntered += (_, _) =>
                     SurfacePointerEntered?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.SurfacePointerExited += (_, _) =>
