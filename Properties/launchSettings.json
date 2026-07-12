@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "TrayDrop (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "TrayDrop (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
