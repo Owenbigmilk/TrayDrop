@@ -567,6 +567,51 @@ Manual tests:
 - Confirm empty state says `无内容` and `将文件拖拽至此处保存到 FileTray`.
 - Confirm auto-hide still works.
 
+### Stage 3.5C: Adaptive Layout, Single Surface, and Borderless Resize
+
+Goal:
+
+- Polish the floating tray before animation and drag/drop work.
+
+Scope:
+
+- Fix empty-state text clipping with adaptive wrapping.
+- Remove the double-border visual feeling so the tray reads as one glass surface.
+- Keep the window borderless while supporting edge and corner resize.
+- Add visual-only placeholder feedback for search, filter/sort, and settings buttons.
+
+Manual tests:
+
+- Resize narrower and confirm empty-state text remains inside the tray.
+- Confirm no standard title bar or window controls appear.
+- Confirm left, right, top, bottom, and corner resize hit areas work.
+- Confirm search/settings placeholder flyouts appear.
+- Confirm filter/sort flyout shows future options without changing item order.
+
+### Stage 3.5D: Native Top-Bar Polish and Transition Behavior
+
+Goal:
+
+- Make the FileTray flyout feel more native and less abrupt before adding drag-hover behavior.
+
+Scope:
+
+- Move the drag handle to the top of the panel above the icon row.
+- Keep the top row icon-only with search and filter/sort on the left and settings on the right.
+- Move persistent `FileTray` branding to a quiet footer.
+- Use native WinUI flyouts for search, filter/sort, and settings placeholders.
+- Place the filter/sort flyout below the filter button.
+- Suppress tray auto-hide while a tray flyout is open.
+- Add a short ease-out opacity/scale/translate transition for show and hide.
+
+Manual tests:
+
+- Confirm the top bar has no crowded centered title.
+- Confirm `FileTray` appears subtly at the bottom.
+- Open the filter/sort flyout and keep the pointer over it for more than two seconds.
+- Confirm the tray remains open while a flyout is open.
+- Confirm the tray resumes auto-hide after the flyout closes and the pointer leaves.
+
 ### Stage 3.6: Smooth Indicator / Tray Transition Animation
 
 Goal:

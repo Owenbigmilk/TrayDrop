@@ -12,7 +12,19 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="TrayRoot" Padding="10" Background="Transparent">
+    <Grid
+        x:Name="TrayRoot"
+        Background="Transparent"
+        Opacity="0"
+        RenderTransformOrigin="1,0.5">
+        <Grid.RenderTransform>
+            <CompositeTransform
+                x:Name="TrayTransform"
+                ScaleX="0.97"
+                ScaleY="0.97"
+                TranslateX="14" />
+        </Grid.RenderTransform>
+
         <Grid.Resources>
             <Style x:Key="TrayIconButtonStyle" TargetType="Button">
                 <Setter Property="Width" Value="34" />
@@ -27,73 +39,102 @@
         </Grid.Resources>
 
         <Border
-            Padding="14"
+            Padding="18,10,18,14"
             CornerRadius="22"
             Background="{ThemeResource LayerFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-            BorderThickness="1">
-            <Grid RowSpacing="12">
+            BorderThickness="0">
+            <Grid RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid RowSpacing="6">
+                <Grid RowSpacing="8">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="88" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Border
+                        Grid.ColumnSpan="3"
+                        Width="34"
+                        Height="4"
+                        CornerRadius="2"
+                        HorizontalAlignment="Center"
+                        Background="{ThemeResource ControlStrokeColorDefaultBrush}"
+                        Opacity="0.45" />
+
+                    <StackPanel
+                        Grid.Row="1"
+                        Orientation="Horizontal"
+                        Spacing="4"
+                        HorizontalAlignment="Left">
                         <Button
                             Style="{StaticResource TrayIconButtonStyle}"
                             ToolTipService.ToolTip="搜索">
+                            <Button.Flyout>
+                                <Flyout
+                                    Placement="Bottom"
+                                    Opened="OnTrayFlyoutOpened"
+                                    Closed="OnTrayFlyoutClosed">
+                                    <TextBlock
+                                        Margin="12"
+                                        Text="搜索功能稍后加入"
+                                        FontSize="13" />
+                                </Flyout>
+                            </Button.Flyout>
                             <FontIcon FontSize="15" Glyph="&#xE721;" />
                         </Button>
                         <Button
                             Style="{StaticResource TrayIconButtonStyle}"
                             ToolTipService.ToolTip="筛选和排序">
+                            <Button.Flyout>
+                                <MenuFlyout
+                                    Placement="Bottom"
+                                    Opened="OnTrayFlyoutOpened"
+                                    Closed="OnTrayFlyoutClosed">
+                                    <MenuFlyoutItem Text="最新在前" />
+                                    <MenuFlyoutItem Text="最早在前" />
+                                    <MenuFlyoutItem Text="按文件类型分组" />
+                                </MenuFlyout>
+                            </Button.Flyout>
                             <FontIcon FontSize="16" Glyph="&#xE700;" />
                         </Button>
                     </StackPanel>
 
-                    <TextBlock
-                        Grid.Column="1"
-                        Text="FileTray"
-                        FontSize="17"
-                        FontWeight="SemiBold"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center" />
-
                     <Button
+                        Grid.Row="1"
                         Grid.Column="2"
                         Style="{StaticResource TrayIconButtonStyle}"
                         HorizontalAlignment="Right"
                         ToolTipService.ToolTip="设置">
+                        <Button.Flyout>
+                            <Flyout
+                                Placement="Bottom"
+                                Opened="OnTrayFlyoutOpened"
+                                Closed="OnTrayFlyoutClosed">
+                                <TextBlock
+                                    Margin="12"
+                                    Text="设置将在后续版本加入"
+                                    FontSize="13" />
+                            </Flyout>
+                        </Button.Flyout>
                         <FontIcon FontSize="15" Glyph="&#xE713;" />
                     </Button>
-
-                    <Border
-                        Grid.Row="1"
-                        Grid.ColumnSpan="3"
-                        Width="36"
-                        Height="4"
-                        CornerRadius="2"
-                        HorizontalAlignment="Center"
-                        Background="{ThemeResource ControlStrokeColorDefaultBrush}"
-                        Opacity="0.55" />
                 </Grid>
 
                 <Grid Grid.Row="1">
                     <StackPanel
-                        Width="240"
+                        Margin="22,0"
+                        MaxWidth="260"
                         Spacing="12"
-                        HorizontalAlignment="Center"
+                        HorizontalAlignment="Stretch"
                         VerticalAlignment="Center">
                         <Border
                             Width="72"
@@ -118,10 +159,19 @@
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextAlignment="Center"
-                                TextWrapping="WrapWholeWords" />
+                                TextWrapping="Wrap"
+                                MaxLines="3" />
                         </StackPanel>
                     </StackPanel>
                 </Grid>
+
+                <TextBlock
+                    Grid.Row="2"
+                    Text="FileTray"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                    HorizontalAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

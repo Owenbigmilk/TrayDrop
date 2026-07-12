@@ -13,6 +13,7 @@ namespace TrayDrop
         private readonly DispatcherTimer _hidePreviewTimer;
         private bool _isPointerOverIndicator;
         private bool _isPointerOverPreview;
+        private bool _isTrayFlyoutOpen;
         private bool _isExiting;
 
         public App()
@@ -52,12 +53,16 @@ namespace TrayDrop
                 _mainWindow = new MainWindow();
                 _mainWindow.PreviewPointerEntered += OnPreviewPointerEntered;
                 _mainWindow.PreviewPointerExited += OnPreviewPointerExited;
+                _mainWindow.PreviewFlyoutOpened += OnPreviewFlyoutOpened;
+                _mainWindow.PreviewFlyoutClosed += OnPreviewFlyoutClosed;
                 _mainWindow.Closed += (_, _) =>
                 {
                     if (!_isExiting)
                     {
                         _mainWindow.PreviewPointerEntered -= OnPreviewPointerEntered;
                         _mainWindow.PreviewPointerExited -= OnPreviewPointerExited;
+                        _mainWindow.PreviewFlyoutOpened -= OnPreviewFlyoutOpened;
+                        _mainWindow.PreviewFlyoutClosed -= OnPreviewFlyoutClosed;
                         _mainWindow = null;
                     }
                 };
@@ -97,6 +102,18 @@ namespace TrayDrop
             SchedulePreviewHide();
         }
 
+        private void OnPreviewFlyoutOpened(object? sender, EventArgs e)
+        {
+            _isTrayFlyoutOpen = true;
+            _hidePreviewTimer.Stop();
+        }
+
+        private void OnPreviewFlyoutClosed(object? sender, EventArgs e)
+        {
+            _isTrayFlyoutOpen = false;
+            SchedulePreviewHide();
+        }
+
         private void SchedulePreviewHide()
         {
             _hidePreviewTimer.Stop();
@@ -107,7 +124,7 @@ namespace TrayDrop
         {
             _hidePreviewTimer.Stop();
 
-            if (!_isPointerOverIndicator && !_isPointerOverPreview)
+            if (!_isPointerOverIndicator && !_isPointerOverPreview && !_isTrayFlyoutOpen)
             {
                 _mainWindow?.HidePreview();
             }
