@@ -2,7 +2,15 @@
 
 ## Product Summary
 
-TrayDrop, tentatively named `托一下` in Simplified Chinese, is a native Windows 11 temporary content holding layer. It is not intended to behave like a traditional app that opens a main homepage window when launched.
+TrayDrop 暂寄 is a native Windows 11 temporary content holding layer. It is not intended to behave like a traditional app that opens a main homepage window when launched.
+
+## Final Branding Decision
+
+- Final visible English product name: `TrayDrop`.
+- Final visible Chinese product name: `暂寄`.
+- Combined visible brand: `TrayDrop 暂寄`.
+- The previous visible name FileTray has been retired.
+- Internal project, namespace, executable, and package identifiers remain unchanged.
 
 The corrected product model is:
 
@@ -40,15 +48,15 @@ The expanded tray must not look like:
 Visible product naming:
 
 - The project, namespace, executable, and package identity remain `TrayDrop`.
-- The compact floating tray should use the visible title `FileTray`.
-- Chinese concept language remains `托一下` and `即用即走，不打扰`.
+- The compact floating tray should use the visible title `TrayDrop 暂寄`.
+- Chinese brand language uses `暂寄` and `即用即走，不打扰`.
 
 Expanded tray visual rules:
 
 - Borderless floating panel.
 - No title bar and no standard window controls.
-- Top bar with search, filter/sort, centered `FileTray` title, and settings icon.
-- Empty state first: `无内容` and `将文件拖拽至此处保存到 FileTray`.
+- Top bar with search, filter/sort, TrayDrop branding, and settings icon.
+- Empty state first: `无内容` and `将文件拖拽至此处保存到 TrayDrop`.
 - No dense instructional text.
 - No large action button when empty.
 - Future content cards should be large, rounded, quiet cards inspired by mobile transfer station cards rather than File Explorer rows.
@@ -122,7 +130,7 @@ Future settings sections:
    - Drag-out compatibility mode.
 
 4. About
-   - FileTray / TrayDrop / 托一下.
+   - TrayDrop 暂寄.
    - Version.
    - Privacy note.
 
@@ -167,11 +175,11 @@ Primary visible UI language for early implementation is Simplified Chinese.
 
 Key Chinese copy:
 
-- App name: `托一下`
-- Floating tray visible title: `FileTray`
+- App name: `TrayDrop 暂寄`
+- Floating tray visible title: `TrayDrop 暂寄`
 - Product principle: `即用即走，不打扰。`
 - Empty state title: `无内容`
-- Empty state subtitle: `将文件拖拽至此处保存到 FileTray`
+- Empty state subtitle: `将文件拖拽至此处保存到 TrayDrop`
 - Future drop target: `把文件拖到这里`
 - Temporary section: `临时托盘`
 - Favorites section: `常用收藏`
@@ -544,7 +552,7 @@ Status:
 
 - Completed.
 
-### Stage 3.5B: FileTray Visual Redesign
+### Stage 3.5B: TrayDrop Visual Redesign
 
 Goal:
 
@@ -552,7 +560,7 @@ Goal:
 
 Scope:
 
-- Use visible tray title `FileTray`.
+- Use visible tray title `TrayDrop 暂寄`.
 - Use top-bar icons for search, filter/sort, and settings.
 - Prefer a quiet empty state by default.
 - Remove sample file cards from the empty-state view.
@@ -563,8 +571,8 @@ Manual tests:
 
 - Hover indicator and confirm the floating tray appears.
 - Confirm the tray has no title bar or standard window controls.
-- Confirm top bar shows search, filter/sort, centered `FileTray`, and settings icons.
-- Confirm empty state says `无内容` and `将文件拖拽至此处保存到 FileTray`.
+- Confirm top bar shows search, filter/sort, TrayDrop branding, and settings icons.
+- Confirm empty state says `无内容` and `将文件拖拽至此处保存到 TrayDrop`.
 - Confirm auto-hide still works.
 
 ### Stage 3.5C: Adaptive Layout, Single Surface, and Borderless Resize
@@ -592,13 +600,13 @@ Manual tests:
 
 Goal:
 
-- Make the FileTray flyout feel more native and less abrupt before adding drag-hover behavior.
+- Make the TrayDrop flyout feel more native and less abrupt before adding drag-hover behavior.
 
 Scope:
 
 - Move the drag handle to the top of the panel above the icon row.
 - Keep the top row icon-only with search and filter/sort on the left and settings on the right.
-- Move persistent `FileTray` branding to a quiet footer.
+- Move persistent `TrayDrop 暂寄` branding to a quiet footer.
 - Use native WinUI flyouts for search, filter/sort, and settings placeholders.
 - Place the filter/sort flyout below the filter button.
 - Suppress tray auto-hide while a tray flyout is open.
@@ -607,7 +615,7 @@ Scope:
 Manual tests:
 
 - Confirm the top bar has no crowded centered title.
-- Confirm `FileTray` appears subtly at the bottom.
+- Confirm `TrayDrop 暂寄` appears subtly at the bottom.
 - Open the filter/sort flyout and keep the pointer over it for more than two seconds.
 - Confirm the tray remains open while a flyout is open.
 - Confirm the tray resumes auto-hide after the flyout closes and the pointer leaves.
@@ -616,7 +624,7 @@ Manual tests:
 
 Goal:
 
-- Replace the perceived two-window interaction with one continuous edge surface that morphs from handle to FileTray panel.
+- Replace the perceived two-window interaction with one continuous edge surface that morphs from handle to TrayDrop panel.
 
 Scope:
 
@@ -629,7 +637,7 @@ Scope:
 
 Manual tests:
 
-- Confirm the small right-edge handle expands into the FileTray panel as one object.
+- Confirm the small right-edge handle expands into the TrayDrop panel as one object.
 - Confirm there is no separate preview window appearing beside the handle.
 - Confirm filter/sort flyout keeps the panel open for more than two seconds.
 - Confirm the panel collapses back to the edge handle after the pointer leaves.
@@ -693,7 +701,7 @@ Scope:
 - Keep the visible edge handle subtle while using a larger transparent hit area.
 - Let the top handle adjust edge position along the current edge.
 - Accept dropped files and folders into an in-memory list.
-- Display dropped items as clean FileTray cards.
+- Display dropped items as clean TrayDrop cards.
 - Prevent duplicate paths in the in-memory list.
 - Keep dropped item list non-persistent.
 
@@ -709,7 +717,7 @@ Manual tests:
 
 Goal:
 
-- Stabilize the FileTray panel before drag-out or persistent item storage.
+- Stabilize the TrayDrop panel before drag-out or persistent item storage.
 
 Scope:
 
@@ -731,11 +739,11 @@ Manual tests:
 
 Goal:
 
-- Replace repeated visual patching with one coherent FileTray shell model.
+- Replace repeated visual patching with one coherent TrayDrop shell model.
 - Use native DWM rounded-window shaping for the expanded tray while the XAML acrylic client fills the complete HWND.
 - Keep the collapsed indicator as a single pill-sized edge window.
 - Provide symmetric compositor-driven expand/collapse behavior.
-- Let the top handle dock FileTray to the left, right, or top edge.
+- Let the top handle dock TrayDrop to the left, right, or top edge.
 - Add real-time in-memory search that composes with file-type filters and sort modes.
 
 Implementation rules:
@@ -748,7 +756,7 @@ Implementation rules:
 
 Manual tests:
 
-- Confirm the expanded FileTray has no visible rectangular host or inset double surface.
+- Confirm the expanded TrayDrop panel has no visible rectangular host or inset double surface.
 - Confirm expansion and collapse both animate visibly and survive interrupted hover.
 - Drag the top handle to left, right, and top edges and confirm the edge persists after restart.
 - Search Chinese and English filenames, combine search with file-type filters, clear search, and confirm order is preserved.

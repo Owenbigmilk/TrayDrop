@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="FileTray 暂寄"
+    Title="TrayDrop 暂寄"
     xml:lang="zh-CN">
 
     <Grid
@@ -201,7 +201,7 @@
                         </Grid.ColumnDefinitions>
                         <AutoSuggestBox
                             x:Name="SearchBox"
-                            PlaceholderText="搜索 FileTray 中的文件"
+                            PlaceholderText="搜索 TrayDrop 中的文件"
                             QueryIcon="Find"
                             TextChanged="OnSearchTextChanged"
                             KeyDown="OnSearchBoxKeyDown"
@@ -329,7 +329,7 @@
                                     MaxLines="2" />
                                 <TextBlock
                                     x:Name="StateSubtitle"
-                                    Text="将文件拖拽至此处以暂存至 FileTray"
+                                    Text="将文件拖拽至此处以暂存至 TrayDrop"
                                     FontSize="13"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     TextAlignment="Center"
@@ -604,7 +604,7 @@
 
                 <TextBlock
                     Grid.Row="2"
-                    Text="FileTray 暂寄"
+                    Text="TrayDrop 暂寄"
                     FontSize="12"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"

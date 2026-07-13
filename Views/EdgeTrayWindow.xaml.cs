@@ -1460,7 +1460,7 @@ namespace TrayDrop.Views
         {
             EmptyStateContainer.Visibility = Visibility.Visible;
             ItemsContainer.Visibility = Visibility.Collapsed;
-            StateTitle.Text = "松开放入 FileTray";
+            StateTitle.Text = "松开放入 TrayDrop";
             StateSubtitle.Text = "支持文件和文件夹";
             StateIcon.Glyph = "\uE898";
             DropStateTint.Opacity = 0.08;
@@ -1469,7 +1469,7 @@ namespace TrayDrop.Views
 
         private void ShowDropReceivedState()
         {
-            StateTitle.Text = "已暂存到 FileTray";
+            StateTitle.Text = "已暂存到 TrayDrop";
             StateSubtitle.Text = string.Empty;
             StateIcon.Glyph = "\uE73E";
             DropStateTint.Opacity = 0.06;
@@ -1510,7 +1510,7 @@ namespace TrayDrop.Views
             if (!hasItems)
             {
                 StateTitle.Text = "无内容";
-                StateSubtitle.Text = "将文件拖拽至此处以暂存至 FileTray";
+                StateSubtitle.Text = "将文件拖拽至此处以暂存至 TrayDrop";
                 StateIcon.Glyph = "\uE8B7";
                 return;
             }

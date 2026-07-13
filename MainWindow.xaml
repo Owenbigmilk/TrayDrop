@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Title="FileTray 暂寄">
+    Title="TrayDrop 暂寄">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
@@ -155,7 +155,7 @@
                                 FontWeight="SemiBold"
                                 HorizontalAlignment="Center" />
                             <TextBlock
-                                Text="将文件拖拽至此处保存到 FileTray"
+                                Text="将文件拖拽至此处保存到 TrayDrop"
                                 FontSize="13"
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextAlignment="Center"
@@ -167,7 +167,7 @@
 
                 <TextBlock
                     Grid.Row="2"
-                    Text="FileTray 暂寄"
+                    Text="TrayDrop 暂寄"
                     FontSize="12"
                     FontWeight="SemiBold"
                     Foreground="{ThemeResource TextFillColorTertiaryBrush}"

@@ -17,7 +17,7 @@
   <mp:PhoneIdentity PhoneProductId="47252cae-43b9-4cf5-81e9-10ac87c70e2d" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>FileTray 暂寄</DisplayName>
+    <DisplayName>TrayDrop 暂寄</DisplayName>
     <PublisherDisplayName>owenw</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -36,8 +36,8 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="FileTray 暂寄"
-        Description="FileTray 暂寄"
+        DisplayName="TrayDrop 暂寄"
+        Description="TrayDrop 暂寄"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -52,7 +52,7 @@
           <desktop:StartupTask
             TaskId="FileTrayStartup"
             Enabled="false"
-            DisplayName="FileTray 暂寄" />
+            DisplayName="TrayDrop 暂寄" />
         </desktop:Extension>
       </Extensions>
     </Application>

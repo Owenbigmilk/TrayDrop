@@ -64,7 +64,7 @@ namespace TrayDrop
         public MainWindow()
         {
             InitializeComponent();
-            Title = "FileTray 暂寄";
+            Title = "TrayDrop 暂寄";
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);

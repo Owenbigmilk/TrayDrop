@@ -24,8 +24,8 @@ namespace TrayDrop.Services
             _dispatcherQueue = dispatcherQueue;
 
             _contextMenu = new ContextMenuStrip();
-            _contextMenu.Items.Add(CreateMenuItem("显示 FileTray", showTrayPreview));
-            _contextMenu.Items.Add(CreateMenuItem("隐藏 FileTray", hideTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("显示 TrayDrop", showTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem("隐藏 TrayDrop", hideTrayPreview));
             _contextMenu.Items.Add(CreateMenuItem("设置", showSettings));
             _contextMenu.Items.Add(new ToolStripSeparator());
             _contextMenu.Items.Add(CreateMenuItem("退出", exitApplication));
@@ -37,7 +37,7 @@ namespace TrayDrop.Services
             {
                 ContextMenuStrip = _contextMenu,
                 Icon = _trayIcon ?? SystemIcons.Application,
-                Text = "FileTray 暂寄",
+                Text = "TrayDrop 暂寄",
                 Visible = true
             };
 
