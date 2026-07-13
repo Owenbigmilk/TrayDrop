@@ -41,6 +41,7 @@ namespace TrayDrop.Views
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+            WindowIconService.Apply(_appWindow);
             _subclassProc = WindowSubclassProc;
             SetWindowSubclass(_windowHandle, _subclassProc, SettingsSubclassId, 0);
             RestoreWindowBounds(_settingsService.Current);

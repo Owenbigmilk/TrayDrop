@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
 using System.Runtime.InteropServices;
+using TrayDrop.Services;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -41,6 +42,7 @@ namespace TrayDrop.Views
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+            WindowIconService.Apply(_appWindow);
 
             ConfigurePresenter();
             HideFromTaskbar();

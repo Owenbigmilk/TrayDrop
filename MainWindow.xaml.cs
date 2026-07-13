@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Windowing;
 using System;
 using System.Runtime.InteropServices;
+using TrayDrop.Services;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -68,6 +69,7 @@ namespace TrayDrop
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+            WindowIconService.Apply(_appWindow);
 
             ExtendsContentIntoTitleBar = true;
             SetTitleBar(null);
