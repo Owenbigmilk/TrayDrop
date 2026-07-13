@@ -66,9 +66,11 @@ namespace TrayDrop.Services
 
         private static AppSettings Sanitize(AppSettings settings)
         {
-            var side = settings.IndicatorSide is "Left" or "Right" or "Top"
-                ? settings.IndicatorSide
-                : "Right";
+            var side = settings.DockEdge is "Left" or "Right" or "Top"
+                ? settings.DockEdge
+                : settings.IndicatorSide is "Left" or "Right" or "Top"
+                    ? settings.IndicatorSide
+                    : "Right";
             var preset = settings.PanelSizePreset is "Compact" or "Standard" or "Relaxed"
                 ? settings.PanelSizePreset
                 : "Standard";
@@ -76,6 +78,7 @@ namespace TrayDrop.Services
             return new AppSettings
             {
                 IndicatorSide = side,
+                DockEdge = side,
                 IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 2, 36),
                 IndicatorOffset = Math.Clamp(settings.IndicatorOffset, 0.0, 1.0),
                 PanelWidth = Math.Clamp(settings.PanelWidth, 260, 1600),

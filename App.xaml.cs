@@ -17,6 +17,8 @@ namespace TrayDrop
         private bool _isTrayFlyoutOpen;
         private bool _isExternalDragActive;
         private bool _isInternalReorderActive;
+        private bool _isDockDragActive;
+        private bool _isSearchActive;
         private bool _isSettingsOpen;
 
         public App()
@@ -51,6 +53,10 @@ namespace TrayDrop
                 _edgeIndicatorService.ExternalDragEnded += OnExternalDragEnded;
                 _edgeIndicatorService.InternalReorderStarted += OnInternalReorderStarted;
                 _edgeIndicatorService.InternalReorderEnded += OnInternalReorderEnded;
+                _edgeIndicatorService.DockDragStarted += OnDockDragStarted;
+                _edgeIndicatorService.DockDragEnded += OnDockDragEnded;
+                _edgeIndicatorService.SearchStarted += OnSearchStarted;
+                _edgeIndicatorService.SearchEnded += OnSearchEnded;
                 _edgeIndicatorService.SettingsRequested += OnSettingsRequested;
             }
 
@@ -102,6 +108,30 @@ namespace TrayDrop
         private void OnInternalReorderEnded(object? sender, EventArgs e)
         {
             _isInternalReorderActive = false;
+            ScheduleCollapse();
+        }
+
+        private void OnDockDragStarted(object? sender, EventArgs e)
+        {
+            _isDockDragActive = true;
+            _collapseTimer.Stop();
+        }
+
+        private void OnDockDragEnded(object? sender, EventArgs e)
+        {
+            _isDockDragActive = false;
+            ScheduleCollapse();
+        }
+
+        private void OnSearchStarted(object? sender, EventArgs e)
+        {
+            _isSearchActive = true;
+            _collapseTimer.Stop();
+        }
+
+        private void OnSearchEnded(object? sender, EventArgs e)
+        {
+            _isSearchActive = false;
             ScheduleCollapse();
         }
 
@@ -162,7 +192,7 @@ namespace TrayDrop
             _collapseTimer.Stop();
 
             if (!_isPointerOverSurface && !_isTrayFlyoutOpen && !_isExternalDragActive &&
-                !_isInternalReorderActive && !_isSettingsOpen)
+                !_isInternalReorderActive && !_isDockDragActive && !_isSearchActive && !_isSettingsOpen)
             {
                 _edgeIndicatorService?.Collapse();
             }
@@ -182,6 +212,10 @@ namespace TrayDrop
                 _edgeIndicatorService.ExternalDragEnded -= OnExternalDragEnded;
                 _edgeIndicatorService.InternalReorderStarted -= OnInternalReorderStarted;
                 _edgeIndicatorService.InternalReorderEnded -= OnInternalReorderEnded;
+                _edgeIndicatorService.DockDragStarted -= OnDockDragStarted;
+                _edgeIndicatorService.DockDragEnded -= OnDockDragEnded;
+                _edgeIndicatorService.SearchStarted -= OnSearchStarted;
+                _edgeIndicatorService.SearchEnded -= OnSearchEnded;
                 _edgeIndicatorService.SettingsRequested -= OnSettingsRequested;
             }
 

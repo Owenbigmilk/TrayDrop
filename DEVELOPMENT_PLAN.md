@@ -727,6 +727,32 @@ Manual tests:
 - Resize, collapse, and expand repeatedly with empty and non-empty states.
 - Add multiple items, remove one, move items up/down, sort, and clear all.
 
+### Product Acceleration Sprint C1: Unified Shell, Docking, and Search
+
+Goal:
+
+- Replace repeated visual patching with one coherent FileTray shell model.
+- Use native DWM rounded-window shaping for the expanded tray while the XAML acrylic client fills the complete HWND.
+- Keep the collapsed indicator as a single pill-sized edge window.
+- Provide symmetric compositor-driven expand/collapse behavior.
+- Let the top handle dock FileTray to the left, right, or top edge.
+- Add real-time in-memory search that composes with file-type filters and sort modes.
+
+Implementation rules:
+
+- Do not reintroduce an inset rounded tray shell inside a visible rectangular host.
+- Do not combine DWM rounded expanded-window corners with a second rounded XAML shell border.
+- Persist the selected dock edge and normalized edge offset only after stable interactions complete.
+- Keep search, filter, sort, and manual order derived from one in-memory item collection.
+- Disable manual reorder while a search or file-type filter is active.
+
+Manual tests:
+
+- Confirm the expanded FileTray has no visible rectangular host or inset double surface.
+- Confirm expansion and collapse both animate visibly and survive interrupted hover.
+- Drag the top handle to left, right, and top edges and confirm the edge persists after restart.
+- Search Chinese and English filenames, combine search with file-type filters, clear search, and confirm order is preserved.
+
 ### Stage 5: Accept Files and Folders into the Tray
 
 Goal:

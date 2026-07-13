@@ -54,7 +54,7 @@ namespace TrayDrop.Views
         {
             _isLoading = true;
 
-            SelectSide(settings.IndicatorSide);
+            SelectSide(settings.DockEdge);
             ThicknessSlider.Value = settings.IndicatorThickness;
             OffsetSlider.Value = settings.IndicatorOffset;
             SelectPanelSizePreset(settings.PanelSizePreset);
@@ -98,6 +98,7 @@ namespace TrayDrop.Views
 
             var updated = _settingsService.Current.Clone();
             updated.IndicatorSide = GetSelectedSide();
+            updated.DockEdge = updated.IndicatorSide;
             updated.IndicatorThickness = ThicknessSlider.Value;
             updated.IndicatorOffset = OffsetSlider.Value;
             updated.PanelWidth = panelSize.Width;

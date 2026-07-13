@@ -64,8 +64,8 @@
                     <TextBlock Text="位置" />
                     <ComboBox x:Name="SideComboBox" SelectionChanged="OnSettingChanged">
                         <ComboBoxItem Content="右侧" Tag="Right" />
-                        <ComboBoxItem Content="左侧（稍后完善）" Tag="Left" />
-                        <ComboBoxItem Content="顶部（稍后完善）" Tag="Top" />
+                        <ComboBoxItem Content="左侧" Tag="Left" />
+                        <ComboBoxItem Content="顶部" Tag="Top" />
                     </ComboBox>
                 </StackPanel>
 

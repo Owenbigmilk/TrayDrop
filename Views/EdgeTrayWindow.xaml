@@ -14,6 +14,12 @@
         AllowDrop="True"
         Background="Transparent">
         <Grid.Resources>
+            <AcrylicBrush
+                x:Key="TrayAcrylicBrush"
+                TintColor="#F7F7F7"
+                TintOpacity="0.84"
+                TintLuminosityOpacity="0.92"
+                FallbackColor="#F7F7F7" />
             <Style TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
             </Style>
@@ -41,18 +47,11 @@
         <Border
             x:Name="TraySurface"
             Padding="24,10,24,16"
-            CornerRadius="30"
+            Background="{StaticResource TrayAcrylicBrush}"
             BorderThickness="0"
             Opacity="0"
             Visibility="Collapsed">
-            <Border.Background>
-                <AcrylicBrush
-                    TintColor="#F7F7F7"
-                    TintOpacity="0.84"
-                    TintLuminosityOpacity="0.92"
-                    FallbackColor="#F7F7F7" />
-            </Border.Background>
-            <Grid RowSpacing="14">
+            <Grid x:Name="TrayContentRoot" RowSpacing="14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -63,9 +62,18 @@
                     x:Name="DropStateTint"
                     Grid.RowSpan="3"
                     Margin="-8"
-                    CornerRadius="24"
                     Background="{ThemeResource AccentFillColorSecondaryBrush}"
                     Opacity="0" />
+
+                <Border
+                    x:Name="DockPreviewOverlay"
+                    Grid.RowSpan="3"
+                    Margin="-24,-10,-24,-16"
+                    Background="{ThemeResource AccentFillColorTertiaryBrush}"
+                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                    BorderThickness="2"
+                    Opacity="0"
+                    IsHitTestVisible="False" />
 
                 <Grid RowSpacing="10">
                     <Grid.RowDefinitions>
@@ -73,14 +81,11 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <Border
                         x:Name="PositionHandle"
-                        Grid.ColumnSpan="3"
                         Width="34"
                         Height="5"
                         Margin="0,0,0,4"
@@ -89,29 +94,28 @@
                         Background="{ThemeResource ControlStrokeColorDefaultBrush}"
                         Opacity="0.68" />
 
-                    <StackPanel
+                    <Grid
+                        x:Name="NormalToolbar"
                         Grid.Row="1"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        HorizontalAlignment="Left">
+                        ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
                         <Button
+                            x:Name="SearchButton"
+                            Grid.Column="0"
                             Style="{StaticResource TrayIconButtonStyle}"
-                            ToolTipService.ToolTip="搜索">
-                            <Button.Flyout>
-                                <Flyout
-                                    Placement="Bottom"
-                                    Opened="OnTrayFlyoutOpened"
-                                    Closed="OnTrayFlyoutClosed">
-                                    <TextBlock
-                                        Margin="12"
-                                        Text="搜索功能稍后加入"
-                                        FontSize="13" />
-                                </Flyout>
-                            </Button.Flyout>
+                            ToolTipService.ToolTip="搜索"
+                            Click="OnSearchClicked">
                             <FontIcon FontSize="15" Glyph="&#xE721;" />
                         </Button>
 
                         <Button
+                            Grid.Column="1"
                             Style="{StaticResource TrayIconButtonStyle}"
                             ToolTipService.ToolTip="筛选和排序">
                             <Button.Flyout>
@@ -163,78 +167,57 @@
                             </Button.Flyout>
                             <FontIcon FontSize="16" Glyph="&#xE700;" />
                         </Button>
-                    </StackPanel>
 
-                    <Button
-                        Grid.Row="1"
-                        Grid.Column="2"
-                        Style="{StaticResource TrayIconButtonStyle}"
-                        HorizontalAlignment="Right"
-                        ToolTipService.ToolTip="设置"
-                        Click="OnSettingsClicked">
-                        <FontIcon FontSize="15" Glyph="&#xE713;" />
-                    </Button>
-                </Grid>
-
-                <Grid Grid.Row="1">
-                    <StackPanel
-                        x:Name="EmptyStateContainer"
-                        Margin="16,0"
-                        MaxWidth="260"
-                        Spacing="12"
-                        HorizontalAlignment="Stretch"
-                        VerticalAlignment="Center">
-                        <Border
-                            x:Name="StateIconSurface"
-                            Width="72"
-                            Height="72"
-                            CornerRadius="24"
-                            HorizontalAlignment="Center"
-                            Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                            <FontIcon
-                                x:Name="StateIcon"
-                                FontSize="34"
-                                Glyph="&#xE8B7;"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                        </Border>
-
-                        <StackPanel Spacing="6">
-                            <TextBlock
-                                x:Name="StateTitle"
-                                Text="无内容"
-                                FontSize="20"
-                                FontWeight="SemiBold"
-                                HorizontalAlignment="Center"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap"
-                                MaxLines="2" />
-                            <TextBlock
-                                x:Name="StateSubtitle"
-                                Text="将文件拖拽至此处以暂存至 FileTray"
-                                FontSize="13"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextAlignment="Center"
-                                TextWrapping="Wrap"
-                                MaxLines="3" />
-                        </StackPanel>
-                    </StackPanel>
+                        <Button
+                            Grid.Column="3"
+                            Style="{StaticResource TrayIconButtonStyle}"
+                            HorizontalAlignment="Right"
+                            ToolTipService.ToolTip="设置"
+                            Click="OnSettingsClicked">
+                            <FontIcon FontSize="15" Glyph="&#xE713;" />
+                        </Button>
+                    </Grid>
 
                     <Grid
-                        x:Name="ItemsContainer"
-                        Visibility="Collapsed"
-                        RowSpacing="12">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
+                        x:Name="SearchPanel"
+                        Grid.Row="1"
+                        ColumnSpacing="8"
+                        Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <AutoSuggestBox
+                            x:Name="SearchBox"
+                            PlaceholderText="搜索 FileTray 中的文件"
+                            QueryIcon="Find"
+                            TextChanged="OnSearchTextChanged"
+                            KeyDown="OnSearchBoxKeyDown"
+                            LostFocus="OnSearchBoxLostFocus" />
+                        <Button
+                            Grid.Column="1"
+                            Style="{StaticResource TrayIconButtonStyle}"
+                            ToolTipService.ToolTip="关闭搜索"
+                            Click="OnCloseSearchClicked">
+                            <FontIcon FontSize="12" Glyph="&#xE711;" />
+                        </Button>
+                    </Grid>
+                </Grid>
 
+                <Grid Grid.Row="1" RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel
+                        x:Name="StatusChipsPanel"
+                        Orientation="Vertical"
+                        Spacing="6"
+                        Visibility="Collapsed">
                         <Border
                             x:Name="FilterStatusChip"
-                            Grid.Row="0"
-                            Margin="0,0,0,10"
                             Padding="12,7"
-                            CornerRadius="14"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                             Visibility="Collapsed">
                             <Grid ColumnSpacing="8">
@@ -252,33 +235,106 @@
                             </Grid>
                         </Border>
 
-                        <ListView
-                            x:Name="TrayItemsList"
-                            Grid.Row="1"
-                            AllowDrop="True"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CanDragItems="True"
-                            CanReorderItems="True"
-                            IsItemClickEnabled="True"
-                            ItemClick="OnTrayItemClicked"
-                            ReorderMode="Enabled"
-                            SelectionMode="None"
-                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                            ScrollViewer.VerticalScrollBarVisibility="Hidden"
-                            DragItemsStarting="OnTrayItemsDragStarting"
-                            DragItemsCompleted="OnTrayItemsDragCompleted">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="Padding" Value="0" />
-                                    <Setter Property="Margin" Value="0,0,0,10" />
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Background" Value="Transparent" />
-                                    <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="CornerRadius" Value="18" />
-                                </Style>
-                            </ListView.ItemContainerStyle>
-                            <ListView.ItemTemplate>
+                        <Border
+                            x:Name="SearchStatusChip"
+                            Padding="12,7"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            Visibility="Collapsed">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SearchStatusText" FontSize="12" VerticalAlignment="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="清除搜索"
+                                    Padding="8,2"
+                                    FontSize="12"
+                                    Click="OnClearSearchClicked" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1">
+                        <StackPanel
+                            x:Name="EmptyStateContainer"
+                            Margin="16,0"
+                            MaxWidth="280"
+                            Spacing="12"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Center">
+                            <Border
+                                x:Name="StateIconSurface"
+                                Width="72"
+                                Height="72"
+                                CornerRadius="24"
+                                HorizontalAlignment="Center"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <FontIcon
+                                    x:Name="StateIcon"
+                                    FontSize="34"
+                                    Glyph="&#xE8B7;"
+                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            </Border>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock
+                                    x:Name="StateTitle"
+                                    Text="无内容"
+                                    FontSize="20"
+                                    FontWeight="SemiBold"
+                                    HorizontalAlignment="Center"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap"
+                                    MaxLines="2" />
+                                <TextBlock
+                                    x:Name="StateSubtitle"
+                                    Text="将文件拖拽至此处以暂存至 FileTray"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextAlignment="Center"
+                                    TextWrapping="Wrap"
+                                    MaxLines="3" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Grid
+                            x:Name="ItemsContainer"
+                            Visibility="Collapsed"
+                            RowSpacing="12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <ListView
+                                x:Name="TrayItemsList"
+                                Grid.Row="0"
+                                AllowDrop="True"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CanDragItems="True"
+                                CanReorderItems="True"
+                                IsItemClickEnabled="True"
+                                ItemClick="OnTrayItemClicked"
+                                ReorderMode="Enabled"
+                                SelectionMode="None"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                DragItemsStarting="OnTrayItemsDragStarting"
+                                DragItemsCompleted="OnTrayItemsDragCompleted">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0,0,0,10" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="0" />
+                                        <Setter Property="CornerRadius" Value="18" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
                                     <DataTemplate>
                                         <Border
                                             Padding="14"
@@ -366,16 +422,17 @@
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
+                                </ListView.ItemTemplate>
+                            </ListView>
 
-                        <Button
-                            Grid.Row="2"
-                            Content="清空"
-                            HorizontalAlignment="Center"
-                            Padding="24,8"
-                            CornerRadius="18"
-                            Click="OnClearItemsClicked" />
+                            <Button
+                                Grid.Row="1"
+                                Content="清空"
+                                HorizontalAlignment="Center"
+                                Padding="24,8"
+                                CornerRadius="18"
+                                Click="OnClearItemsClicked" />
+                        </Grid>
                     </Grid>
                 </Grid>
 

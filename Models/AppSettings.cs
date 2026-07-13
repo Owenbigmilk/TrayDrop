@@ -4,6 +4,8 @@ namespace TrayDrop.Models
     {
         public string IndicatorSide { get; set; } = "Right";
 
+        public string DockEdge { get; set; } = string.Empty;
+
         public double IndicatorThickness { get; set; } = 12;
 
         public double IndicatorOffset { get; set; } = 0.5;
@@ -27,6 +29,7 @@ namespace TrayDrop.Models
             return new AppSettings
             {
                 IndicatorSide = IndicatorSide,
+                DockEdge = DockEdge,
                 IndicatorThickness = IndicatorThickness,
                 IndicatorOffset = IndicatorOffset,
                 PanelWidth = PanelWidth,
