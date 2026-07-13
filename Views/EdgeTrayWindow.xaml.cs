@@ -35,10 +35,10 @@ namespace TrayDrop.Views
         private const int ResizeBorderThickness = 8;
         private const int DefaultCollapsedHandleLength = 96;
         private const int CollapsedHitPadding = 3;
+        private const int TopCollapsedHitPadding = 8;
         private const double DefaultCollapsedHandleOpacity = 0.56;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
-        private const int DockPreviewDurationMs = 140;
         private const int DockSnapDurationMs = 200;
         private const int MaxExpandedHeight = 900;
         private const int DwmwaNcRenderingPolicy = 2;
@@ -113,6 +113,8 @@ namespace TrayDrop.Views
         private double _dockDragStartOffset;
         private string? _dockDragTargetSide;
         private NativePoint _dockDragStartPointer;
+        private RectInt32 _dockDragStartWindowBounds;
+        private NativePoint _dockDragGrabOffsetInWindow;
         private int _morphVersion;
         private int _boundsAnimationVersion;
         private EventHandler<object>? _boundsAnimationHandler;
@@ -310,13 +312,14 @@ namespace TrayDrop.Views
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
             _trayContentVisual.Opacity = 1;
+            CollapsedHandleRoot.Visibility = Visibility.Collapsed;
             CollapsedHandlePill.Opacity = 0;
 
             var startScale = GetCollapsedToExpandedScale();
             ConfigurePanelTransformOrigin();
             _traySurfaceVisual.Scale = startScale;
             _traySurfaceVisual.Opacity = 1;
-            StartPanelMorphAnimation(Vector3.One, 1, 0, ExpandDurationMs, FinishExpandAnimation);
+            StartPanelMorphAnimation(Vector3.One, 1, ExpandDurationMs, FinishExpandAnimation);
         }
 
         private void BeginCollapseAnimation()
@@ -328,14 +331,11 @@ namespace TrayDrop.Views
             _isExpanded = true;
             ResetExpandedContentVisualState();
             ConfigurePanelTransformOrigin();
-            ApplyHandleVisualSettings();
-            CollapsedHandleRoot.Visibility = Visibility.Visible;
-            CollapsedHandlePill.Visibility = Visibility.Visible;
+            CollapsedHandleRoot.Visibility = Visibility.Collapsed;
             CollapsedHandlePill.Opacity = 0;
             StartPanelMorphAnimation(
                 GetCollapsedToExpandedScale(),
                 1,
-                (float)DefaultCollapsedHandleOpacity,
                 CollapseDurationMs,
                 FinishCollapseAnimation);
         }
@@ -363,7 +363,6 @@ namespace TrayDrop.Views
         private void StartPanelMorphAnimation(
             Vector3 targetScale,
             float targetSurfaceOpacity,
-            float targetHandleOpacity,
             int durationMilliseconds,
             Action completed)
         {
@@ -378,13 +377,9 @@ namespace TrayDrop.Views
             var opacityAnimation = compositor.CreateScalarKeyFrameAnimation();
             opacityAnimation.InsertKeyFrame(1, targetSurfaceOpacity, easing);
             opacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
-            var handleOpacityAnimation = compositor.CreateScalarKeyFrameAnimation();
-            handleOpacityAnimation.InsertKeyFrame(1, targetHandleOpacity, easing);
-            handleOpacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Scale), scaleAnimation);
             _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Opacity), opacityAnimation);
-            _collapsedHandleVisual.StartAnimation(nameof(_collapsedHandleVisual.Opacity), handleOpacityAnimation);
             batch.End();
             batch.Completed += (_, _) =>
             {
@@ -470,7 +465,7 @@ namespace TrayDrop.Views
             var workArea = GetPrimaryWorkArea();
             var visibleLength = ToPhysicalPixels(GetCollapsedVisibleLength());
             var visibleThickness = ToPhysicalPixels(GetCollapsedVisibleThickness());
-            var hitPadding = ToPhysicalPixels(CollapsedHitPadding);
+            var hitPadding = ToPhysicalPixels(side == "Top" ? TopCollapsedHitPadding : CollapsedHitPadding);
 
             if (side == "Top")
             {
@@ -502,12 +497,12 @@ namespace TrayDrop.Views
 
         private static int GetCollapsedPillLength()
         {
-            return GetCollapsedVisibleLength() + (2 * CollapsedHitPadding);
+            return GetCollapsedVisibleLength();
         }
 
         private int GetCollapsedPillThickness()
         {
-            return GetCollapsedVisibleThickness() + (2 * CollapsedHitPadding);
+            return GetCollapsedVisibleThickness();
         }
 
         private void ApplyHandleVisualSettings()
@@ -775,6 +770,16 @@ namespace TrayDrop.Views
             _dockDragStartSide = _settings.IndicatorSide;
             _dockDragStartOffset = _settings.IndicatorOffset;
             _dockDragTargetSide = _settings.IndicatorSide;
+            _dockDragStartWindowBounds = new RectInt32(
+                _appWindow.Position.X,
+                _appWindow.Position.Y,
+                _appWindow.Size.Width,
+                _appWindow.Size.Height);
+            _dockDragGrabOffsetInWindow = new NativePoint
+            {
+                X = _dockDragStartPointer.X - _dockDragStartWindowBounds.X,
+                Y = _dockDragStartPointer.Y - _dockDragStartWindowBounds.Y
+            };
             TopDockHandle.CapturePointer(e.Pointer);
             CancelActiveMorphAnimation();
             CancelBoundsAnimation();
@@ -799,19 +804,18 @@ namespace TrayDrop.Views
 
             var targetSide = GetDockTargetSide(cursor);
             _dockDragTargetSide = targetSide;
+            var anchoredBounds = CalculatePointerAnchoredDockDragBounds(cursor);
             if (targetSide is not null)
             {
-                var offset = GetOffsetForDockTarget(targetSide, cursor);
-                AnimateWindowBounds(
-                    CalculateExpandedWindowBounds(targetSide, offset),
-                    DockPreviewDurationMs);
+                var offset = GetOffsetForDockTarget(targetSide, anchoredBounds);
+                var dockedBounds = CalculateExpandedWindowBounds(targetSide, offset);
+                var magneticStrength = GetDockMagneticStrength(targetSide, cursor);
+                _appWindow.MoveAndResize(BlendBounds(anchoredBounds, dockedBounds, magneticStrength));
                 ShowDockPreview(targetSide);
             }
             else
             {
-                AnimateWindowBounds(
-                    CalculateExpandedWindowBounds(_dockDragStartSide, _dockDragStartOffset),
-                    DockPreviewDurationMs);
+                _appWindow.MoveAndResize(anchoredBounds);
                 HideDockPreview();
             }
 
@@ -831,9 +835,10 @@ namespace TrayDrop.Views
 
             if (GetCursorPos(out var cursor) && _dockDragTargetSide is not null)
             {
+                var anchoredBounds = CalculatePointerAnchoredDockDragBounds(cursor);
                 FinishDockDrag(
                     _dockDragTargetSide,
-                    GetOffsetForDockTarget(_dockDragTargetSide, cursor),
+                    GetOffsetForDockTarget(_dockDragTargetSide, anchoredBounds),
                     save: true);
             }
             else
@@ -900,12 +905,62 @@ namespace TrayDrop.Views
             return null;
         }
 
-        private double GetOffsetForDockTarget(string side, NativePoint cursor)
+        private RectInt32 CalculatePointerAnchoredDockDragBounds(NativePoint cursor)
+        {
+            var workArea = GetPrimaryWorkArea();
+            var x = cursor.X - _dockDragGrabOffsetInWindow.X;
+            var y = cursor.Y - _dockDragGrabOffsetInWindow.Y;
+            x = Math.Clamp(x, workArea.Left - _dockDragStartWindowBounds.Width + 32, workArea.Right - 32);
+            y = Math.Clamp(y, workArea.Top, workArea.Bottom - 32);
+            return new RectInt32(
+                x,
+                y,
+                _dockDragStartWindowBounds.Width,
+                _dockDragStartWindowBounds.Height);
+        }
+
+        private double GetOffsetForDockTarget(string side, RectInt32 anchoredBounds)
         {
             var workArea = GetPrimaryWorkArea();
             return side == "Top"
-                ? Math.Clamp((cursor.X - workArea.Left) / Math.Max(1.0, workArea.Width), 0, 1)
-                : Math.Clamp((cursor.Y - workArea.Top) / Math.Max(1.0, workArea.Height), 0, 1);
+                ? Math.Clamp(
+                    (anchoredBounds.X - workArea.Left) /
+                    Math.Max(1.0, workArea.Width - anchoredBounds.Width),
+                    0,
+                    1)
+                : Math.Clamp(
+                    (anchoredBounds.Y - workArea.Top) /
+                    Math.Max(1.0, workArea.Height - anchoredBounds.Height),
+                    0,
+                    1);
+        }
+
+        private double GetDockMagneticStrength(string side, NativePoint cursor)
+        {
+            var workArea = GetPrimaryWorkArea();
+            var distance = side switch
+            {
+                "Left" => Math.Abs(cursor.X - workArea.Left),
+                "Top" => Math.Abs(cursor.Y - workArea.Top),
+                _ => Math.Abs(workArea.Right - cursor.X)
+            };
+            var threshold = ToPhysicalPixels(DockTargetThreshold);
+            if (distance > threshold)
+            {
+                return 0.16;
+            }
+
+            var proximity = 1 - Math.Clamp(distance / Math.Max(1.0, threshold), 0, 1);
+            return 0.16 + (0.84 * proximity * proximity);
+        }
+
+        private static RectInt32 BlendBounds(RectInt32 from, RectInt32 to, double progress)
+        {
+            return new RectInt32(
+                Lerp(from.X, to.X, progress),
+                Lerp(from.Y, to.Y, progress),
+                Lerp(from.Width, to.Width, progress),
+                Lerp(from.Height, to.Height, progress));
         }
 
         private void AnimateWindowBounds(RectInt32 target, int durationMilliseconds, Action? completed = null)
@@ -1802,6 +1857,13 @@ namespace TrayDrop.Views
             nuint subclassId,
             nuint refData)
         {
+            if (message == WmNcHitTest && !_isExpanded)
+            {
+                // Keep the thin top-edge HWND a client surface. Letting DWM classify its
+                // upper pixels as non-client makes XAML hover and OLE drag-over unreliable.
+                return HtClient;
+            }
+
             if (message == WmNcHitTest && _isExpanded)
             {
                 var hitTest = HitTestResizeBorder(lParam);
