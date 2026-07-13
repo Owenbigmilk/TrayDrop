@@ -65,8 +65,8 @@
   <PropertyGroup>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
     <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
-    <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
-    <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">True</PublishTrimmed>
+    <!-- Reflection-based JSON persistence must remain intact in Store builds. -->
+    <PublishTrimmed>False</PublishTrimmed>
     <DefaultLanguage>en-US</DefaultLanguage>
   </PropertyGroup>
 </Project>

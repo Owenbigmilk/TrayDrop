@@ -6,8 +6,7 @@
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap desktop rescap systemai">
+  IgnorableNamespaces="uap desktop rescap">
 
   <Identity
     Name="47252cae-43b9-4cf5-81e9-10ac87c70e2d"
@@ -37,7 +36,7 @@
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
         DisplayName="TrayDrop 暂寄"
-        Description="TrayDrop 暂寄"
+        Description="TrayDrop 暂寄：轻量的 Windows 文件暂存与拖放中转工具"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
@@ -45,10 +44,10 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
-        <desktop:Extension
-          Category="windows.startupTask"
-          Executable="$targetnametoken$.exe"
-          EntryPoint="Windows.FullTrustApplication">
+      <desktop:Extension
+        Category="windows.startupTask"
+        Executable="TrayDrop.exe"
+        EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask
             TaskId="FileTrayStartup"
             Enabled="false"
@@ -60,6 +59,5 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <systemai:Capability Name="systemAIModels"/>
   </Capabilities>
 </Package>
