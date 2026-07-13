@@ -14,10 +14,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Content Remove="Assets\FileTray.ico" />
-  </ItemGroup>
-  <ItemGroup>
     <None Remove="Assets\FileTray.ico" />
+    <Content Update="Assets\FileTray.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>
@@ -45,9 +45,6 @@
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2270" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.2.0" />
-  </ItemGroup>
-  <ItemGroup>
-    <Page Include="Assets\FileTray.ico" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="Assets\LargeTile.scale-100.png">

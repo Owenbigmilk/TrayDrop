@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using System;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace TrayDrop.Services
@@ -10,6 +11,7 @@ namespace TrayDrop.Services
         private readonly DispatcherQueue _dispatcherQueue;
         private readonly ContextMenuStrip _contextMenu;
         private readonly NotifyIcon _notifyIcon;
+        private readonly Icon? _trayIcon;
         private bool _disposed;
 
         public TrayIconService(
@@ -28,10 +30,13 @@ namespace TrayDrop.Services
             _contextMenu.Items.Add(new ToolStripSeparator());
             _contextMenu.Items.Add(CreateMenuItem("退出", exitApplication));
 
+            var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "FileTray.ico");
+            _trayIcon = File.Exists(iconPath) ? new Icon(iconPath) : null;
+
             _notifyIcon = new NotifyIcon
             {
                 ContextMenuStrip = _contextMenu,
-                Icon = new Icon("Assets/FileTray.ico"),
+                Icon = _trayIcon ?? SystemIcons.Application,
                 Text = "FileTray 暂寄",
                 Visible = true
             };
@@ -48,6 +53,7 @@ namespace TrayDrop.Services
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
+            _trayIcon?.Dispose();
             _contextMenu.Dispose();
             _disposed = true;
         }
