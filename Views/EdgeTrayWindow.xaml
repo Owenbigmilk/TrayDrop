@@ -228,6 +228,33 @@
                         Spacing="6"
                         Visibility="Collapsed">
                         <Border
+                            x:Name="SelectionStatusChip"
+                            Padding="12,7"
+                            Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                            Visibility="Collapsed">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SelectionStatusText" FontSize="12" VerticalAlignment="Center" />
+                                <Button
+                                    Grid.Column="1"
+                                    Content="全选"
+                                    Padding="8,2"
+                                    FontSize="12"
+                                    Click="OnSelectAllClicked" />
+                                <Button
+                                    Grid.Column="2"
+                                    Content="取消选择"
+                                    Padding="8,2"
+                                    FontSize="12"
+                                    Click="OnClearSelectionClicked" />
+                            </Grid>
+                        </Border>
+
+                        <Border
                             x:Name="FilterStatusChip"
                             Padding="12,7"
                             Background="{ThemeResource SubtleFillColorSecondaryBrush}"
@@ -365,6 +392,13 @@
                                                         Language="zh-CN" />
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem
+                                                        Text="{Binding SelectionActionText}"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnToggleSelectionClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                    <MenuFlyoutSeparator />
+                                                    <MenuFlyoutItem
                                                         Text="复制路径"
                                                         Tag="{Binding Id}"
                                                         Click="OnCopyPathClicked"
@@ -387,37 +421,64 @@
                                             </Border.ContextFlyout>
                                             <Grid ColumnSpacing="12">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="42" />
+                                                    <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
-                                                <Border
-                                                    Width="42"
-                                                    Height="42"
-                                                    CornerRadius="14"
-                                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                                    <FontIcon
-                                                        FontSize="22"
-                                                        Glyph="{Binding IconGlyph}"
-                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                                </Border>
+                                                <CheckBox
+                                                    Grid.Column="0"
+                                                    IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                    VerticalAlignment="Center"
+                                                    AutomationProperties.Name="选择项目" />
 
-                                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                                    <TextBlock
-                                                        Text="{Binding DisplayName}"
-                                                        FontSize="15"
-                                                        FontWeight="SemiBold"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock
-                                                        Text="{Binding AddedAtText}"
-                                                        FontSize="12"
-                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                        TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
+                                                <Grid
+                                                    Grid.Column="1"
+                                                    ColumnSpacing="12"
+                                                    CanDrag="True"
+                                                    DragStarting="OnTrayItemDragOutStarting"
+                                                    DropCompleted="OnTrayItemDragOutCompleted">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="42" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <Border
+                                                        Width="42"
+                                                        Height="42"
+                                                        CornerRadius="14"
+                                                        Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                                        <FontIcon
+                                                            FontSize="22"
+                                                            Glyph="{Binding IconGlyph}"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    </Border>
+
+                                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                        <TextBlock
+                                                            Text="{Binding DisplayName}"
+                                                            FontSize="15"
+                                                            FontWeight="SemiBold"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            Text="{Binding AddedAtText}"
+                                                            FontSize="12"
+                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <FontIcon
+                                                    Grid.Column="2"
+                                                    FontSize="14"
+                                                    Glyph="&#xE700;"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                                    ToolTipService.ToolTip="拖拽排序"
+                                                    VerticalAlignment="Center" />
 
                                                 <Button
-                                                    Grid.Column="2"
+                                                    Grid.Column="3"
                                                     Width="32"
                                                     Height="32"
                                                     MinWidth="32"

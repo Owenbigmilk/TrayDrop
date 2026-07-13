@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -52,6 +53,7 @@ namespace TrayDrop.Views
         private const int DwmColorNone = unchecked((int)0xFFFFFFFE);
         private const uint SpiGetWorkArea = 0x0030;
         private const int DockTargetThreshold = 96;
+        private const int DragOutCollapseDistance = 150;
 
         private const int GwlStyle = -16;
         private const int GwlExStyle = -20;
@@ -90,6 +92,7 @@ namespace TrayDrop.Views
         private readonly nint _windowHandle;
         private readonly DispatcherTimer _dragLeaveTimer;
         private readonly DispatcherTimer _dropConfirmationTimer;
+        private readonly DispatcherTimer _dragOutDistanceTimer;
         private readonly SubclassProc _subclassProc;
         private readonly Visual _traySurfaceVisual;
         private readonly Visual _trayContentVisual;
@@ -99,6 +102,7 @@ namespace TrayDrop.Views
         private bool _isExternalDragActive;
         private bool _isDockDragging;
         private bool _isInternalReorderInProgress;
+        private bool _isDraggingItemsOut;
         private bool _isVerticalResizeInProgress;
         private bool _isUserResizing;
         private bool _isApplyingResizeSettings;
@@ -136,6 +140,8 @@ namespace TrayDrop.Views
         public event EventHandler? ExternalDragEnded;
         public event EventHandler? InternalReorderStarted;
         public event EventHandler? InternalReorderEnded;
+        public event EventHandler? ItemsDragOutStarted;
+        public event EventHandler? ItemsDragOutEnded;
         public event EventHandler? DockDragStarted;
         public event EventHandler? DockDragEnded;
         public event EventHandler? SearchStarted;
@@ -202,6 +208,12 @@ namespace TrayDrop.Views
                 _dropConfirmationTimer.Stop();
                 ShowNormalState();
             };
+
+            _dragOutDistanceTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(100)
+            };
+            _dragOutDistanceTimer.Tick += (_, _) => MonitorDragOutDistance();
         }
 
         public void ShowSurface()
@@ -1234,8 +1246,9 @@ namespace TrayDrop.Views
 
         private void OnExternalDragEnter(object sender, DragEventArgs e)
         {
-            if (_isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
             {
+                e.AcceptedOperation = DataPackageOperation.None;
                 e.Handled = true;
                 return;
             }
@@ -1263,8 +1276,9 @@ namespace TrayDrop.Views
 
         private void OnExternalDragOver(object sender, DragEventArgs e)
         {
-            if (_isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
             {
+                e.AcceptedOperation = DataPackageOperation.None;
                 e.Handled = true;
                 return;
             }
@@ -1282,7 +1296,7 @@ namespace TrayDrop.Views
 
         private void OnExternalDragLeave(object sender, DragEventArgs e)
         {
-            if (_isInternalReorderInProgress || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isDockDragging)
             {
                 e.Handled = true;
                 return;
@@ -1294,8 +1308,9 @@ namespace TrayDrop.Views
 
         private async void OnExternalDrop(object sender, DragEventArgs e)
         {
-            if (_isInternalReorderInProgress || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isDockDragging)
             {
+                e.AcceptedOperation = DataPackageOperation.None;
                 e.Handled = true;
                 return;
             }
@@ -1333,7 +1348,7 @@ namespace TrayDrop.Views
                     }
 
                     var isFolder = storageItem is StorageFolder;
-                    _trayItems.Add(new TrayItem
+                    var trayItem = new TrayItem
                     {
                         DisplayName = storageItem.Name,
                         SourcePath = sourcePath,
@@ -1342,7 +1357,9 @@ namespace TrayDrop.Views
                         IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
                         AddedAt = DateTimeOffset.Now,
                         IsMissing = false
-                    });
+                    };
+                    trayItem.PropertyChanged += OnTrayItemPropertyChanged;
+                    _trayItems.Add(trayItem);
                     addedCount++;
                 }
 
@@ -1442,6 +1459,7 @@ namespace TrayDrop.Views
             var hasVisibleItems = _visibleTrayItems.Count > 0;
             var hasSearch = HasSearchQuery();
             var hasFilter = _filterMode != "All";
+            var hasSelection = _visibleTrayItems.Any(item => item.IsSelected);
             var canReorder = _sortMode == "Custom" && !hasFilter && !hasSearch;
 
             TrayItemsList.CanDragItems = canReorder;
@@ -1456,7 +1474,10 @@ namespace TrayDrop.Views
 
             FilterStatusChip.Visibility = hasFilter ? Visibility.Visible : Visibility.Collapsed;
             SearchStatusChip.Visibility = hasSearch ? Visibility.Visible : Visibility.Collapsed;
-            StatusChipsPanel.Visibility = hasFilter || hasSearch ? Visibility.Visible : Visibility.Collapsed;
+            StatusChipsPanel.Visibility = hasSelection || hasFilter || hasSearch
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            UpdateSelectionStatus();
             UpdateFilterStatus();
             UpdateSearchStatus();
 
@@ -1487,6 +1508,11 @@ namespace TrayDrop.Views
 
         private void OnClearItemsClicked(object sender, RoutedEventArgs e)
         {
+            foreach (var item in _trayItems)
+            {
+                item.PropertyChanged -= OnTrayItemPropertyChanged;
+            }
+
             _trayItems.Clear();
             UpdateItemsView();
         }
@@ -1498,6 +1524,7 @@ namespace TrayDrop.Views
                 var item = _trayItems.FirstOrDefault(candidate => candidate.Id == id);
                 if (item is not null)
                 {
+                    item.PropertyChanged -= OnTrayItemPropertyChanged;
                     _trayItems.Remove(item);
                     UpdateItemsView();
                 }
@@ -1535,7 +1562,7 @@ namespace TrayDrop.Views
 
         private void OnTrayItemsDragStarting(object sender, DragItemsStartingEventArgs e)
         {
-            if (_sortMode != "Custom" || _filterMode != "All" || HasSearchQuery())
+            if (_isDraggingItemsOut || _sortMode != "Custom" || _filterMode != "All" || HasSearchQuery())
             {
                 e.Cancel = true;
                 return;
@@ -1557,6 +1584,188 @@ namespace TrayDrop.Views
             _surfaceState = SurfaceState.Expanded;
             ApplyExpandedStateImmediately(applyBounds: false);
             InternalReorderEnded?.Invoke(this, EventArgs.Empty);
+        }
+
+        private async void OnTrayItemDragOutStarting(UIElement sender, DragStartingEventArgs args)
+        {
+            if (_isInternalReorderInProgress || _isDockDragging || _isSettingsOpen ||
+                sender is not FrameworkElement { DataContext: TrayItem draggedItem })
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            var candidates = draggedItem.IsSelected
+                ? _visibleTrayItems.Where(item => item.IsSelected).ToList()
+                : new List<TrayItem> { draggedItem };
+            if (candidates.Count == 0)
+            {
+                candidates.Add(draggedItem);
+            }
+
+            var deferral = args.GetDeferral();
+            try
+            {
+                var storageItems = new List<IStorageItem>();
+                foreach (var item in candidates)
+                {
+                    var storageItem = await TryGetStorageItemAsync(item);
+                    if (storageItem is not null)
+                    {
+                        storageItems.Add(storageItem);
+                    }
+                }
+
+                if (storageItems.Count == 0)
+                {
+                    args.Cancel = true;
+                    return;
+                }
+
+                args.Data.SetStorageItems(storageItems);
+                args.Data.RequestedOperation = DataPackageOperation.Copy;
+                _isDraggingItemsOut = true;
+                _surfaceState = SurfaceState.DraggingItemsOut;
+                ItemsDragOutStarted?.Invoke(this, EventArgs.Empty);
+                _dragLeaveTimer.Stop();
+                EndExternalDrag();
+                ShowNormalState();
+                _dragOutDistanceTimer.Stop();
+                _dragOutDistanceTimer.Start();
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        }
+
+        private void OnTrayItemDragOutCompleted(UIElement sender, DropCompletedEventArgs args)
+        {
+            _dragOutDistanceTimer.Stop();
+            var wasDraggingItemsOut = _isDraggingItemsOut;
+            _isDraggingItemsOut = false;
+            if (_isExpanded)
+            {
+                _surfaceState = _isSearchActive ? SurfaceState.SearchActive : SurfaceState.Expanded;
+            }
+
+            if (wasDraggingItemsOut)
+            {
+                ItemsDragOutEnded?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        private static async Task<IStorageItem?> TryGetStorageItemAsync(TrayItem item)
+        {
+            try
+            {
+                if (item.IsFolder && Directory.Exists(item.SourcePath))
+                {
+                    var folder = await StorageFolder.GetFolderFromPathAsync(item.SourcePath);
+                    item.IsMissing = false;
+                    return folder;
+                }
+
+                if (!item.IsFolder && File.Exists(item.SourcePath))
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(item.SourcePath);
+                    item.IsMissing = false;
+                    return file;
+                }
+            }
+            catch
+            {
+                // An inaccessible or deleted source is skipped without affecting other drag items.
+            }
+
+            item.IsMissing = true;
+            return null;
+        }
+
+        private void MonitorDragOutDistance()
+        {
+            if (!_isDraggingItemsOut)
+            {
+                _dragOutDistanceTimer.Stop();
+                return;
+            }
+
+            if (!_isExpanded || !GetCursorPos(out var cursor))
+            {
+                return;
+            }
+
+            var bounds = new RectInt32(
+                _appWindow.Position.X,
+                _appWindow.Position.Y,
+                _appWindow.Size.Width,
+                _appWindow.Size.Height);
+            var horizontalDistance = cursor.X < bounds.X
+                ? bounds.X - cursor.X
+                : cursor.X > bounds.X + bounds.Width
+                    ? cursor.X - (bounds.X + bounds.Width)
+                    : 0;
+            var verticalDistance = cursor.Y < bounds.Y
+                ? bounds.Y - cursor.Y
+                : cursor.Y > bounds.Y + bounds.Height
+                    ? cursor.Y - (bounds.Y + bounds.Height)
+                    : 0;
+
+            if (Math.Max(horizontalDistance, verticalDistance) > ToPhysicalPixels(DragOutCollapseDistance))
+            {
+                _dragOutDistanceTimer.Stop();
+                CollapseImmediately();
+            }
+        }
+
+        private void OnTrayItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(TrayItem.IsSelected))
+            {
+                UpdateSelectionStatus();
+            }
+        }
+
+        private void UpdateSelectionStatus()
+        {
+            var selectedCount = _visibleTrayItems.Count(item => item.IsSelected);
+            SelectionStatusText.Text = $"已选择 {selectedCount} 项";
+            SelectionStatusChip.Visibility = selectedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            var hasFilter = _filterMode != "All";
+            var hasSearch = HasSearchQuery();
+            StatusChipsPanel.Visibility = selectedCount > 0 || hasFilter || hasSearch
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void OnSelectAllClicked(object sender, RoutedEventArgs e)
+        {
+            foreach (var item in _visibleTrayItems)
+            {
+                item.IsSelected = true;
+            }
+
+            UpdateSelectionStatus();
+        }
+
+        private void OnClearSelectionClicked(object sender, RoutedEventArgs e)
+        {
+            foreach (var item in _trayItems)
+            {
+                item.IsSelected = false;
+            }
+
+            UpdateSelectionStatus();
+        }
+
+        private void OnToggleSelectionClicked(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromSender(sender);
+            if (item is not null)
+            {
+                item.IsSelected = !item.IsSelected;
+            }
         }
 
         private TrayItem? GetItemFromSender(object sender)
@@ -2037,7 +2246,8 @@ namespace TrayDrop.Views
             InternalReordering,
             SearchActive,
             NativeFlyoutOpen,
-            SettingsOpen
+            SettingsOpen,
+            DraggingItemsOut
         }
 
         private enum ResizeKind

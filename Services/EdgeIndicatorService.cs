@@ -22,6 +22,8 @@ namespace TrayDrop.Services
         public event EventHandler? ExternalDragEnded;
         public event EventHandler? InternalReorderStarted;
         public event EventHandler? InternalReorderEnded;
+        public event EventHandler? ItemsDragOutStarted;
+        public event EventHandler? ItemsDragOutEnded;
         public event EventHandler? DockDragStarted;
         public event EventHandler? DockDragEnded;
         public event EventHandler? SearchStarted;
@@ -54,6 +56,10 @@ namespace TrayDrop.Services
                     InternalReorderStarted?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.InternalReorderEnded += (_, _) =>
                     InternalReorderEnded?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.ItemsDragOutStarted += (_, _) =>
+                    ItemsDragOutStarted?.Invoke(this, EventArgs.Empty);
+                _edgeTrayWindow.ItemsDragOutEnded += (_, _) =>
+                    ItemsDragOutEnded?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.DockDragStarted += (_, _) =>
                     DockDragStarted?.Invoke(this, EventArgs.Empty);
                 _edgeTrayWindow.DockDragEnded += (_, _) =>

@@ -8,6 +8,8 @@ namespace TrayDrop.Models
     {
         private bool _canMoveUp;
         private bool _canMoveDown;
+        private bool _isMissing;
+        private bool _isSelected;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -25,7 +27,25 @@ namespace TrayDrop.Models
 
         public bool IsFolder { get; set; }
 
-        public bool IsMissing { get; set; }
+        public bool IsMissing
+        {
+            get => _isMissing;
+            set => SetField(ref _isMissing, value);
+        }
+
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (SetField(ref _isSelected, value))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectionActionText)));
+                }
+            }
+        }
+
+        public string SelectionActionText => IsSelected ? "取消选择" : "选择";
 
         public string AddedAtText => AddedAt.ToLocalTime().ToString("yyyy/M/d HH:mm");
 
@@ -41,15 +61,16 @@ namespace TrayDrop.Models
             set => SetField(ref _canMoveDown, value);
         }
 
-        private void SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
+        private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
         {
             if (Equals(field, value))
             {
-                return;
+                return false;
             }
 
             field = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+            return true;
         }
     }
 }
