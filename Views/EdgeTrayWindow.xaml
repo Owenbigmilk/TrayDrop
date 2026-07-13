@@ -35,14 +35,18 @@
             </Style>
         </Grid.Resources>
 
-        <Border
-            x:Name="CollapsedHandle"
-            CornerRadius="18"
-            Opacity="0.56">
-            <Border.Background>
-                <SolidColorBrush Color="{ThemeResource SystemAccentColor}" />
-            </Border.Background>
-        </Border>
+        <Grid
+            x:Name="CollapsedHandleRoot"
+            Background="#00000000">
+            <Border
+                x:Name="CollapsedHandle"
+                CornerRadius="18"
+                Opacity="0.56">
+                <Border.Background>
+                    <SolidColorBrush Color="{ThemeResource SystemAccentColor}" />
+                </Border.Background>
+            </Border>
+        </Grid>
 
         <Border
             x:Name="TraySurface"

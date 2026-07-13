@@ -753,6 +753,31 @@ Manual tests:
 - Drag the top handle to left, right, and top edges and confirm the edge persists after restart.
 - Search Chinese and English filenames, combine search with file-type filters, clear search, and confirm order is preserved.
 
+### Product Stabilization Sprint C1.1: Collapsed Geometry and Magnetic Docking
+
+Goal:
+
+- Make collapsed HWND geometry independent from expanded panel dimensions.
+- Keep only the edge pill visible for left, right, and top docking.
+- Make native track constraints and resize-frame styling follow the active surface state.
+- Keep top-handle docking magnetic and edge-only instead of persisting a floating position.
+
+Implementation rules:
+
+- Calculate every collapsed bound from handle length, handle thickness, transparent hit padding, dock edge, and normalized offset in one method.
+- Convert effective dimensions to physical pixels once at the AppWindow boundary.
+- Reapply stable bounds after the WinUI window's first activation.
+- Disable expanded native track limits and presenter resizing while collapsed; restore both before expansion.
+- Keep the XAML root and hit area transparent, with the acrylic panel hidden in collapsed state.
+- Detect docking from edge proximity or directional drag intent, ease the HWND toward the selected edge, and persist only the final dock edge and normalized offset.
+
+Manual tests:
+
+- Cold-start on right, left, and top and confirm only the correctly oriented edge pill is visible.
+- Expand and collapse on every edge and confirm the HWND returns to identical collapsed bounds.
+- Drag the top handle toward all supported edges and confirm preview, snap, and restart persistence.
+- Confirm search, filter, sorting, reorder, external drop, settings, and tray exit remain available.
+
 ### Stage 5: Accept Files and Folders into the Tray
 
 Goal:
