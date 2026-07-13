@@ -10,43 +10,54 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid Padding="32" RowSpacing="24">
+    <Grid Padding="40,32,40,32" RowSpacing="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Spacing="14">
-            <Image
-                Width="72"
-                Height="72"
-                Source="ms-appx:///Assets/TrayDropLogo.png"
-                Stretch="Uniform"
-                AutomationProperties.Name="TrayDrop 暂寄" />
-            <TextBlock
-                Text="欢迎使用 TrayDrop 暂寄"
-                FontFamily="Microsoft YaHei UI"
-                FontSize="22"
-                FontWeight="SemiBold"
-                TextAlignment="Center" />
-            <TextBlock
-                MaxWidth="390"
-                Text="把文件拖到屏幕边缘的浮标，即可临时暂存。&#x0a;需要使用时，悬停打开托盘，再拖出到目标位置。"
-                FontFamily="Microsoft YaHei UI"
-                FontSize="14"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextAlignment="Center"
-                TextWrapping="Wrap" />
-        </StackPanel>
+        <ScrollViewer
+            HorizontalScrollBarVisibility="Disabled"
+            HorizontalContentAlignment="Stretch"
+            VerticalScrollBarVisibility="Auto"
+            VerticalContentAlignment="Center">
+            <StackPanel
+                Margin="0,8,0,12"
+                HorizontalAlignment="Stretch"
+                Spacing="20">
+                <TextBlock
+                    Text="欢迎使用 TrayDrop 暂寄"
+                    FontFamily="Microsoft YaHei UI"
+                    FontSize="24"
+                    FontWeight="SemiBold"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+                <Image
+                    Width="88"
+                    Height="88"
+                    HorizontalAlignment="Center"
+                    Source="ms-appx:///Assets/TrayDropLogo.png"
+                    Stretch="Uniform"
+                    AutomationProperties.Name="TrayDrop 暂寄" />
+                <TextBlock
+                    MaxWidth="440"
+                    HorizontalAlignment="Center"
+                    Text="把文件拖到屏幕边缘的浮标，即可临时暂存。&#x0a;需要使用时，悬停打开托盘，再拖出到目标位置。"
+                    FontFamily="Microsoft YaHei UI"
+                    FontSize="15"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    LineHeight="24"
+                    TextAlignment="Center"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
 
         <Button
             Grid.Row="1"
-            Content="知道了"
+            Content="开始探索"
             HorizontalAlignment="Right"
-            MinWidth="96"
+            MinWidth="112"
+            Style="{StaticResource AccentButtonStyle}"
             Click="OnAcknowledgedClicked" />
     </Grid>
 </Window>
