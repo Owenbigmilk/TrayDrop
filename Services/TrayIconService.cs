@@ -31,7 +31,7 @@ namespace TrayDrop.Services
             _notifyIcon = new NotifyIcon
             {
                 ContextMenuStrip = _contextMenu,
-                Icon = SystemIcons.Application,
+                Icon = new Icon("Assets/FileTray.ico"),
                 Text = "FileTray 暂寄",
                 Visible = true
             };
