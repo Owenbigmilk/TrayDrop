@@ -39,7 +39,7 @@
             x:Name="CollapsedHandleRoot"
             Background="#00000000">
             <Border
-                x:Name="CollapsedHandle"
+                x:Name="CollapsedHandlePill"
                 CornerRadius="18"
                 Opacity="0.56">
                 <Border.Background>
@@ -88,15 +88,23 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <Border
-                        x:Name="PositionHandle"
-                        Width="34"
-                        Height="5"
-                        Margin="0,0,0,4"
-                        CornerRadius="3"
+                    <Grid
+                        x:Name="TopDockHandle"
+                        Width="72"
+                        Height="18"
                         HorizontalAlignment="Center"
-                        Background="{ThemeResource ControlStrokeColorDefaultBrush}"
-                        Opacity="0.68" />
+                        Background="#01000000">
+                        <Border
+                            x:Name="PositionHandle"
+                            Width="34"
+                            Height="5"
+                            CornerRadius="3"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            IsHitTestVisible="False"
+                            Background="{ThemeResource ControlStrokeColorDefaultBrush}"
+                            Opacity="0.68" />
+                    </Grid>
 
                     <Grid
                         x:Name="NormalToolbar"
@@ -451,8 +459,8 @@
                 <Border
                     x:Name="TopResizeZone"
                     Grid.RowSpan="3"
-                    Height="8"
-                    Margin="-24,-10,-24,0"
+                    Height="4"
+                    Margin="-16,-10,-16,0"
                     Background="Transparent"
                     VerticalAlignment="Top"
                     PointerPressed="OnVerticalResizePointerPressed"
@@ -462,8 +470,8 @@
                 <Border
                     x:Name="BottomResizeZone"
                     Grid.RowSpan="3"
-                    Height="8"
-                    Margin="-24,0,-24,-16"
+                    Height="6"
+                    Margin="-16,0,-16,-16"
                     Background="Transparent"
                     VerticalAlignment="Bottom"
                     PointerPressed="OnVerticalResizePointerPressed"

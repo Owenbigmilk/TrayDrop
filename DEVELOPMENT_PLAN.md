@@ -778,6 +778,32 @@ Manual tests:
 - Drag the top handle toward all supported edges and confirm preview, snap, and restart persistence.
 - Confirm search, filter, sorting, reorder, external drop, settings, and tray exit remain available.
 
+### Product Stabilization Sprint C1.2: Surface, Handle, Resize, and Dock Motion
+
+Goal:
+
+- Animate the acrylic `TraySurface` and all expanded content as one composition visual.
+- Render the collapsed indicator as one accent pill with no visible host padding or inherited transform.
+- Give the top dock handle priority over resize hit testing from the first expansion.
+- Commit final resize bounds once after native or custom resizing settles.
+- Ease magnetic dock previews and final snaps without adding a floating-window mode.
+
+Implementation rules:
+
+- Do not attach acrylic or another visible material to the complete HWND; `TraySurface` owns the expanded material.
+- Scale the complete expanded surface during morph animation and hide it only after collapse completes.
+- Reset the collapsed pill's composition scale, offset, center point, rotation, clip, transform, and opacity before showing it.
+- Use a dedicated `TopDockHandle` hit target and exclude its screen rectangle from `WM_NCHITTEST` resize results.
+- Track initial/current resize bounds and active resize kind; convert final physical bounds to effective pixels exactly once and save once.
+- Use the render-frame callback for 140 ms dock previews and a 200 ms final snap; persist the dock edge only after the snap completes.
+
+Manual tests:
+
+- Confirm collapse has no delayed window-wide glass layer and the handle has no blue/white split.
+- Drag the top handle immediately after cold-start expansion and confirm docking wins over resizing.
+- Resize repeatedly through edges and corners and confirm each interaction starts from the last final size.
+- Dock right, top, and left and confirm candidate changes and final snaps are smooth and deterministic.
+
 ### Stage 5: Accept Files and Folders into the Tray
 
 Goal:

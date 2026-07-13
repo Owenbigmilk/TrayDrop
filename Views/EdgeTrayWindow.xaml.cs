@@ -1,6 +1,5 @@
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Composition;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -35,10 +34,12 @@ namespace TrayDrop.Views
         private const int EdgeInset = 10;
         private const int ResizeBorderThickness = 8;
         private const int DefaultCollapsedHandleLength = 96;
-        private const int CollapsedHitPadding = 8;
+        private const int CollapsedHitPadding = 3;
         private const double DefaultCollapsedHandleOpacity = 0.56;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
+        private const int DockPreviewDurationMs = 140;
+        private const int DockSnapDurationMs = 200;
         private const int MaxExpandedHeight = 900;
         private const int DwmwaNcRenderingPolicy = 2;
         private const int DwmwaWindowCornerPreference = 33;
@@ -93,25 +94,28 @@ namespace TrayDrop.Views
         private readonly Visual _traySurfaceVisual;
         private readonly Visual _trayContentVisual;
         private readonly Visual _collapsedHandleVisual;
-        private readonly DesktopAcrylicController _transparentBackdropController;
-        private readonly SystemBackdropConfiguration _transparentBackdropConfiguration;
-        private readonly ICompositionSupportsSystemBackdrop _backdropTarget;
         private bool _isExpanded;
         private bool _hasAppliedPostActivationBounds;
         private bool _isExternalDragActive;
         private bool _isDockDragging;
         private bool _isInternalReorderInProgress;
         private bool _isVerticalResizeInProgress;
+        private bool _isUserResizing;
+        private bool _isApplyingResizeSettings;
         private bool _isSettingsOpen;
         private bool _isSearchActive;
         private bool _verticalResizeFromTop;
         private int _verticalResizeStartPointerY;
-        private RectInt32 _verticalResizeStartBounds;
+        private RectInt32 _initialResizeBounds;
+        private RectInt32 _currentResizeBounds;
+        private ResizeKind _activeResizeKind;
         private string _dockDragStartSide = "Right";
         private double _dockDragStartOffset;
         private string? _dockDragTargetSide;
         private NativePoint _dockDragStartPointer;
         private int _morphVersion;
+        private int _boundsAnimationVersion;
+        private EventHandler<object>? _boundsAnimationHandler;
         private bool _collapseAfterExpand;
         private bool _expandAfterCollapse;
         private SurfaceState _surfaceState = SurfaceState.Collapsed;
@@ -139,24 +143,9 @@ namespace TrayDrop.Views
         public EdgeTrayWindow(AppSettingsService settingsService)
         {
             InitializeComponent();
-            _backdropTarget = WinRT.CastExtensions.As<ICompositionSupportsSystemBackdrop>(this);
-            _transparentBackdropConfiguration = new SystemBackdropConfiguration
-            {
-                IsInputActive = true,
-                Theme = SystemBackdropTheme.Light
-            };
-            _transparentBackdropController = new DesktopAcrylicController
-            {
-                TintColor = Colors.Transparent,
-                TintOpacity = 0,
-                LuminosityOpacity = 0,
-                FallbackColor = Colors.Transparent
-            };
-            _transparentBackdropController.SetSystemBackdropConfiguration(_transparentBackdropConfiguration);
-            _transparentBackdropController.AddSystemBackdropTarget(_backdropTarget);
             _traySurfaceVisual = ElementCompositionPreview.GetElementVisual(TraySurface);
             _trayContentVisual = ElementCompositionPreview.GetElementVisual(TrayContentRoot);
-            _collapsedHandleVisual = ElementCompositionPreview.GetElementVisual(CollapsedHandle);
+            _collapsedHandleVisual = ElementCompositionPreview.GetElementVisual(CollapsedHandlePill);
             _settingsService = settingsService;
             _settings = _settingsService.Current.Clone();
             _expandedWidth = _settings.PanelWidth;
@@ -180,9 +169,8 @@ namespace TrayDrop.Views
             SetWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId, 0);
             Closed += (_, _) =>
             {
+                CancelBoundsAnimation();
                 RemoveWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId);
-                _transparentBackdropController.RemoveSystemBackdropTarget(_backdropTarget);
-                _transparentBackdropController.Dispose();
             };
 
             SurfaceRoot.PointerEntered += (_, _) => SurfacePointerEntered?.Invoke(this, EventArgs.Empty);
@@ -191,10 +179,10 @@ namespace TrayDrop.Views
             SurfaceRoot.DragOver += OnExternalDragOver;
             SurfaceRoot.DragLeave += OnExternalDragLeave;
             SurfaceRoot.Drop += OnExternalDrop;
-            PositionHandle.PointerPressed += OnPositionHandlePointerPressed;
-            PositionHandle.PointerMoved += OnPositionHandlePointerMoved;
-            PositionHandle.PointerReleased += OnPositionHandlePointerReleased;
-            PositionHandle.PointerCanceled += OnPositionHandlePointerReleased;
+            TopDockHandle.PointerPressed += OnPositionHandlePointerPressed;
+            TopDockHandle.PointerMoved += OnPositionHandlePointerMoved;
+            TopDockHandle.PointerReleased += OnPositionHandlePointerReleased;
+            TopDockHandle.PointerCanceled += OnPositionHandlePointerCanceled;
             _settingsService.SettingsChanged += OnSettingsChanged;
 
             _dragLeaveTimer = new DispatcherTimer
@@ -272,15 +260,15 @@ namespace TrayDrop.Views
 
             if (_surfaceState is SurfaceState.Collapsed or SurfaceState.Collapsing ||
                 _isInternalReorderInProgress || _isDockDragging ||
-                _isVerticalResizeInProgress || _isSearchActive)
+                _isUserResizing || _isVerticalResizeInProgress || _isSearchActive)
             {
                 return;
             }
 
             if (_isExpanded && !_isInternalReorderInProgress && !_isDockDragging)
             {
-                _expandedWidth = Math.Max(MinExpandedWidth, _appWindow.Size.Width);
-                _expandedHeight = Math.Max(MinExpandedHeight, _appWindow.Size.Height);
+                _expandedWidth = Math.Max(MinExpandedWidth, ToEffectivePixels(_appWindow.Size.Width));
+                _expandedHeight = Math.Max(MinExpandedHeight, ToEffectivePixels(_appWindow.Size.Height));
             }
 
             BeginCollapseAnimation();
@@ -310,6 +298,7 @@ namespace TrayDrop.Views
         private void BeginExpandAnimation()
         {
             CancelActiveMorphAnimation();
+            CancelBoundsAnimation();
             _surfaceState = SurfaceState.Expanding;
             _collapseAfterExpand = false;
             _isExpanded = true;
@@ -320,19 +309,20 @@ namespace TrayDrop.Views
             ResetExpandedContentVisualState();
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
-            _trayContentVisual.Opacity = 0;
-            CollapsedHandle.Opacity = 0;
+            _trayContentVisual.Opacity = 1;
+            CollapsedHandlePill.Opacity = 0;
 
             var startScale = GetCollapsedToExpandedScale();
             ConfigurePanelTransformOrigin();
             _traySurfaceVisual.Scale = startScale;
-            _traySurfaceVisual.Opacity = (float)DefaultCollapsedHandleOpacity;
-            StartPanelMorphAnimation(Vector3.One, 1, 1, ExpandDurationMs, FinishExpandAnimation);
+            _traySurfaceVisual.Opacity = 1;
+            StartPanelMorphAnimation(Vector3.One, 1, 0, ExpandDurationMs, FinishExpandAnimation);
         }
 
         private void BeginCollapseAnimation()
         {
             CancelActiveMorphAnimation();
+            CancelBoundsAnimation();
             _surfaceState = SurfaceState.Collapsing;
             _expandAfterCollapse = false;
             _isExpanded = true;
@@ -340,12 +330,12 @@ namespace TrayDrop.Views
             ConfigurePanelTransformOrigin();
             ApplyHandleVisualSettings();
             CollapsedHandleRoot.Visibility = Visibility.Visible;
-            CollapsedHandle.Visibility = Visibility.Visible;
-            CollapsedHandle.Opacity = 0;
+            CollapsedHandlePill.Visibility = Visibility.Visible;
+            CollapsedHandlePill.Opacity = 0;
             StartPanelMorphAnimation(
                 GetCollapsedToExpandedScale(),
+                1,
                 (float)DefaultCollapsedHandleOpacity,
-                0,
                 CollapseDurationMs,
                 FinishCollapseAnimation);
         }
@@ -372,8 +362,8 @@ namespace TrayDrop.Views
 
         private void StartPanelMorphAnimation(
             Vector3 targetScale,
-            float targetOpacity,
-            float targetContentOpacity,
+            float targetSurfaceOpacity,
+            float targetHandleOpacity,
             int durationMilliseconds,
             Action completed)
         {
@@ -386,18 +376,14 @@ namespace TrayDrop.Views
             scaleAnimation.InsertKeyFrame(1, targetScale, easing);
             scaleAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var opacityAnimation = compositor.CreateScalarKeyFrameAnimation();
-            opacityAnimation.InsertKeyFrame(1, targetOpacity, easing);
+            opacityAnimation.InsertKeyFrame(1, targetSurfaceOpacity, easing);
             opacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
-            var contentOpacityAnimation = compositor.CreateScalarKeyFrameAnimation();
-            contentOpacityAnimation.InsertKeyFrame(1, targetContentOpacity, easing);
-            contentOpacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var handleOpacityAnimation = compositor.CreateScalarKeyFrameAnimation();
-            handleOpacityAnimation.InsertKeyFrame(1, targetContentOpacity > 0 ? 0 : (float)DefaultCollapsedHandleOpacity, easing);
+            handleOpacityAnimation.InsertKeyFrame(1, targetHandleOpacity, easing);
             handleOpacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Scale), scaleAnimation);
             _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Opacity), opacityAnimation);
-            _trayContentVisual.StartAnimation(nameof(_trayContentVisual.Opacity), contentOpacityAnimation);
             _collapsedHandleVisual.StartAnimation(nameof(_collapsedHandleVisual.Opacity), handleOpacityAnimation);
             batch.End();
             batch.Completed += (_, _) =>
@@ -414,7 +400,6 @@ namespace TrayDrop.Views
             _morphVersion++;
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
-            _trayContentVisual.StopAnimation(nameof(_trayContentVisual.Opacity));
             _collapsedHandleVisual.StopAnimation(nameof(_collapsedHandleVisual.Opacity));
         }
 
@@ -435,11 +420,11 @@ namespace TrayDrop.Views
             var width = Math.Max(1, _appWindow.Size.Width);
             var height = Math.Max(1, _appWindow.Size.Height);
             var x = _settings.IndicatorSide == "Top"
-                ? (float)ToPhysicalPixels(GetCollapsedVisibleLength()) / width
-                : (float)ToPhysicalPixels(GetCollapsedVisibleThickness()) / width;
+                ? (float)ToPhysicalPixels(GetCollapsedPillLength()) / width
+                : (float)ToPhysicalPixels(GetCollapsedPillThickness()) / width;
             var y = _settings.IndicatorSide == "Top"
-                ? (float)ToPhysicalPixels(GetCollapsedVisibleThickness()) / height
-                : (float)ToPhysicalPixels(GetCollapsedVisibleLength()) / height;
+                ? (float)ToPhysicalPixels(GetCollapsedPillThickness()) / height
+                : (float)ToPhysicalPixels(GetCollapsedPillLength()) / height;
             return new Vector3(Math.Clamp(x, 0.01f, 1), Math.Clamp(y, 0.01f, 1), 1);
         }
 
@@ -515,37 +500,43 @@ namespace TrayDrop.Views
             return (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 2, 36));
         }
 
+        private static int GetCollapsedPillLength()
+        {
+            return GetCollapsedVisibleLength() + (2 * CollapsedHitPadding);
+        }
+
+        private int GetCollapsedPillThickness()
+        {
+            return GetCollapsedVisibleThickness() + (2 * CollapsedHitPadding);
+        }
+
         private void ApplyHandleVisualSettings()
         {
             _expandedWidth = _settings.PanelWidth;
             _expandedHeight = _settings.PanelHeight;
 
-            CollapsedHandle.Width = _settings.IndicatorSide == "Top"
-                ? GetCollapsedVisibleLength()
-                : GetCollapsedVisibleThickness();
-            CollapsedHandle.Height = _settings.IndicatorSide == "Top"
-                ? GetCollapsedVisibleThickness()
-                : GetCollapsedVisibleLength();
-            CollapsedHandle.Opacity = DefaultCollapsedHandleOpacity;
-            CollapsedHandle.HorizontalAlignment = _settings.IndicatorSide == "Left"
+            CollapsedHandlePill.Width = _settings.IndicatorSide == "Top"
+                ? GetCollapsedPillLength()
+                : GetCollapsedPillThickness();
+            CollapsedHandlePill.Height = _settings.IndicatorSide == "Top"
+                ? GetCollapsedPillThickness()
+                : GetCollapsedPillLength();
+            CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
+            CollapsedHandlePill.HorizontalAlignment = _settings.IndicatorSide == "Left"
                 ? HorizontalAlignment.Left
                 : _settings.IndicatorSide == "Right"
                     ? HorizontalAlignment.Right
                     : HorizontalAlignment.Center;
-            CollapsedHandle.VerticalAlignment = _settings.IndicatorSide == "Top"
+            CollapsedHandlePill.VerticalAlignment = _settings.IndicatorSide == "Top"
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Center;
-            CollapsedHandle.Margin = _settings.IndicatorSide switch
-            {
-                "Left" => new Thickness(0, CollapsedHitPadding, 0, CollapsedHitPadding),
-                "Top" => new Thickness(CollapsedHitPadding, 0, CollapsedHitPadding, 0),
-                _ => new Thickness(0, CollapsedHitPadding, 0, CollapsedHitPadding)
-            };
+            CollapsedHandlePill.Margin = new Thickness(0);
         }
 
         private void ApplyCollapsedStateImmediately()
         {
             CancelActiveMorphAnimation();
+            CancelBoundsAnimation();
             if (_isExternalDragActive)
             {
                 _isExternalDragActive = false;
@@ -561,14 +552,14 @@ namespace TrayDrop.Views
             SurfaceRoot.Opacity = 1;
             TraySurface.Opacity = 0;
             TraySurface.Visibility = Visibility.Collapsed;
-            _trayContentVisual.Opacity = 0;
+            _trayContentVisual.Opacity = 1;
             DockPreviewOverlay.Opacity = 0;
             DropStateTint.Opacity = 0;
             CollapsedHandleRoot.Visibility = Visibility.Visible;
             CollapsedHandleRoot.Opacity = 1;
-            CollapsedHandle.Visibility = Visibility.Visible;
-            CollapsedHandle.CornerRadius = new CornerRadius(Math.Max(2, GetCollapsedVisibleThickness() / 2.0));
-            CollapsedHandle.Opacity = DefaultCollapsedHandleOpacity;
+            CollapsedHandlePill.Visibility = Visibility.Visible;
+            CollapsedHandlePill.CornerRadius = new CornerRadius(Math.Max(2, GetCollapsedPillThickness() / 2.0));
+            CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
 
             _appWindow.MoveAndResize(CalculateCollapsedWindowBounds(
                 _settings.IndicatorSide,
@@ -593,7 +584,7 @@ namespace TrayDrop.Views
             _trayContentVisual.Opacity = 1;
             DockPreviewOverlay.Opacity = 0;
             CollapsedHandleRoot.Visibility = Visibility.Collapsed;
-            CollapsedHandle.Opacity = 0;
+            CollapsedHandlePill.Opacity = 0;
             UpdateItemsView();
         }
 
@@ -601,11 +592,16 @@ namespace TrayDrop.Views
         {
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
-            _trayContentVisual.StopAnimation(nameof(_trayContentVisual.Opacity));
             _collapsedHandleVisual.StopAnimation(nameof(_collapsedHandleVisual.Opacity));
             _traySurfaceVisual.Scale = Vector3.One;
             _traySurfaceVisual.Opacity = 1;
             _trayContentVisual.Opacity = 1;
+            _collapsedHandleVisual.Scale = Vector3.One;
+            _collapsedHandleVisual.Offset = Vector3.Zero;
+            _collapsedHandleVisual.CenterPoint = Vector3.Zero;
+            _collapsedHandleVisual.RotationAngle = 0;
+            _collapsedHandleVisual.Clip = null;
+            CollapsedHandlePill.RenderTransform = null;
             TraySurface.RenderTransform = null;
             SurfaceRoot.Opacity = 1;
         }
@@ -613,6 +609,11 @@ namespace TrayDrop.Views
         private void OnSettingsChanged(object? sender, AppSettings settings)
         {
             _settings = settings.Clone();
+            if (_isUserResizing || _isApplyingResizeSettings)
+            {
+                return;
+            }
+
             ApplyDockEdge(
                 _settings.DockEdge,
                 _settings.IndicatorOffset,
@@ -764,7 +765,8 @@ namespace TrayDrop.Views
 
         private void OnPositionHandlePointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
-            if (!_isExpanded || !GetCursorPos(out _dockDragStartPointer))
+            if (!_isExpanded || _isUserResizing || _isInternalReorderInProgress ||
+                _isExternalDragActive || !GetCursorPos(out _dockDragStartPointer))
             {
                 return;
             }
@@ -773,8 +775,9 @@ namespace TrayDrop.Views
             _dockDragStartSide = _settings.IndicatorSide;
             _dockDragStartOffset = _settings.IndicatorOffset;
             _dockDragTargetSide = _settings.IndicatorSide;
-            PositionHandle.CapturePointer(e.Pointer);
+            TopDockHandle.CapturePointer(e.Pointer);
             CancelActiveMorphAnimation();
+            CancelBoundsAnimation();
             ApplyExpandedStateImmediately(applyBounds: false);
             _surfaceState = SurfaceState.DockDragging;
             DockDragStarted?.Invoke(this, EventArgs.Empty);
@@ -799,14 +802,16 @@ namespace TrayDrop.Views
             if (targetSide is not null)
             {
                 var offset = GetOffsetForDockTarget(targetSide, cursor);
-                MoveTowardDockTarget(CalculateExpandedWindowBounds(targetSide, offset), 0.42);
+                AnimateWindowBounds(
+                    CalculateExpandedWindowBounds(targetSide, offset),
+                    DockPreviewDurationMs);
                 ShowDockPreview(targetSide);
             }
             else
             {
-                MoveTowardDockTarget(
+                AnimateWindowBounds(
                     CalculateExpandedWindowBounds(_dockDragStartSide, _dockDragStartOffset),
-                    0.24);
+                    DockPreviewDurationMs);
                 HideDockPreview();
             }
 
@@ -821,29 +826,37 @@ namespace TrayDrop.Views
                 return;
             }
 
-            _isDockDragging = false;
-            PositionHandle.ReleasePointerCapture(e.Pointer);
+            TopDockHandle.ReleasePointerCapture(e.Pointer);
             HideDockPreview();
 
             if (GetCursorPos(out var cursor) && _dockDragTargetSide is not null)
             {
-                ApplyDockEdge(
+                FinishDockDrag(
                     _dockDragTargetSide,
                     GetOffsetForDockTarget(_dockDragTargetSide, cursor),
-                    save: true,
-                    applyBounds: true);
+                    save: true);
             }
             else
             {
-                ApplyDockEdge(
+                FinishDockDrag(
                     _dockDragStartSide,
                     _dockDragStartOffset,
-                    save: false,
-                    applyBounds: true);
+                    save: false);
             }
 
-            ApplyExpandedStateImmediately(applyBounds: false);
-            DockDragEnded?.Invoke(this, EventArgs.Empty);
+            e.Handled = true;
+        }
+
+        private void OnPositionHandlePointerCanceled(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_isDockDragging)
+            {
+                return;
+            }
+
+            TopDockHandle.ReleasePointerCapture(e.Pointer);
+            HideDockPreview();
+            FinishDockDrag(_dockDragStartSide, _dockDragStartOffset, save: false);
             e.Handled = true;
         }
 
@@ -895,18 +908,76 @@ namespace TrayDrop.Views
                 : Math.Clamp((cursor.Y - workArea.Top) / Math.Max(1.0, workArea.Height), 0, 1);
         }
 
-        private void MoveTowardDockTarget(RectInt32 target, double attraction)
+        private void AnimateWindowBounds(RectInt32 target, int durationMilliseconds, Action? completed = null)
         {
-            var current = new RectInt32(
+            CancelBoundsAnimation();
+            var version = ++_boundsAnimationVersion;
+            var start = new RectInt32(
                 _appWindow.Position.X,
                 _appWindow.Position.Y,
                 _appWindow.Size.Width,
                 _appWindow.Size.Height);
-            _appWindow.MoveAndResize(new RectInt32(
-                Lerp(current.X, target.X, attraction),
-                Lerp(current.Y, target.Y, attraction),
-                Lerp(current.Width, target.Width, attraction),
-                Lerp(current.Height, target.Height, attraction)));
+            var startedAt = DateTimeOffset.UtcNow;
+            EventHandler<object>? handler = null;
+            handler = (_, _) =>
+            {
+                if (version != _boundsAnimationVersion)
+                {
+                    return;
+                }
+
+                var elapsed = (DateTimeOffset.UtcNow - startedAt).TotalMilliseconds;
+                var progress = Math.Clamp(elapsed / Math.Max(1, durationMilliseconds), 0, 1);
+                var eased = 1 - Math.Pow(1 - progress, 3);
+                _appWindow.MoveAndResize(new RectInt32(
+                    Lerp(start.X, target.X, eased),
+                    Lerp(start.Y, target.Y, eased),
+                    Lerp(start.Width, target.Width, eased),
+                    Lerp(start.Height, target.Height, eased)));
+
+                if (progress < 1)
+                {
+                    return;
+                }
+
+                CompositionTarget.Rendering -= handler;
+                if (ReferenceEquals(_boundsAnimationHandler, handler))
+                {
+                    _boundsAnimationHandler = null;
+                }
+
+                _appWindow.MoveAndResize(target);
+                completed?.Invoke();
+            };
+            _boundsAnimationHandler = handler;
+            CompositionTarget.Rendering += handler;
+        }
+
+        private void CancelBoundsAnimation()
+        {
+            _boundsAnimationVersion++;
+            if (_boundsAnimationHandler is not null)
+            {
+                CompositionTarget.Rendering -= _boundsAnimationHandler;
+                _boundsAnimationHandler = null;
+            }
+        }
+
+        private void FinishDockDrag(string side, double offset, bool save)
+        {
+            var target = CalculateExpandedWindowBounds(side, offset);
+            AnimateWindowBounds(target, DockSnapDurationMs, () =>
+            {
+                _isDockDragging = false;
+                ApplyDockEdge(side, offset, save: false, applyBounds: false);
+                ApplyExpandedStateImmediately(applyBounds: false);
+                if (save)
+                {
+                    _settingsService.Save(_settings);
+                }
+
+                DockDragEnded?.Invoke(this, EventArgs.Empty);
+            });
         }
 
         private void ApplyDockEdge(string side, double offset, bool save, bool applyBounds)
@@ -939,8 +1010,9 @@ namespace TrayDrop.Views
             }
 
             _isDockDragging = false;
-            PositionHandle.ReleasePointerCaptures();
+            TopDockHandle.ReleasePointerCaptures();
             HideDockPreview();
+            CancelBoundsAnimation();
             if (restoreOriginalDock)
             {
                 ApplyDockEdge(
@@ -971,22 +1043,20 @@ namespace TrayDrop.Views
 
         private void OnVerticalResizePointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
         {
-            if (!_isExpanded || !GetCursorPos(out var cursor))
+            if (!_isExpanded || _isDockDragging || !GetCursorPos(out var cursor))
             {
                 return;
             }
 
-            CancelActiveMorphAnimation();
-            ApplyExpandedStateImmediately(applyBounds: false);
-            _surfaceState = SurfaceState.UserResizing;
             _isVerticalResizeInProgress = true;
             _verticalResizeFromTop = ReferenceEquals(sender, TopResizeZone);
             _verticalResizeStartPointerY = cursor.Y;
-            _verticalResizeStartBounds = new RectInt32(
+            _initialResizeBounds = new RectInt32(
                 _appWindow.Position.X,
                 _appWindow.Position.Y,
                 _appWindow.Size.Width,
                 _appWindow.Size.Height);
+            BeginUserResize(_verticalResizeFromTop ? ResizeKind.Top : ResizeKind.Bottom);
             ((UIElement)sender).CapturePointer(e.Pointer);
             e.Handled = true;
         }
@@ -1008,30 +1078,31 @@ namespace TrayDrop.Views
             if (_settings.IndicatorSide == "Top")
             {
                 height = Math.Clamp(
-                    _verticalResizeStartBounds.Height + (_verticalResizeFromTop ? 0 : pointerDelta),
+                    _initialResizeBounds.Height + (_verticalResizeFromTop ? 0 : pointerDelta),
                     minimumHeight,
-                    Math.Min(maximumHeight, workArea.Bottom - _verticalResizeStartBounds.Y));
-                y = _verticalResizeStartBounds.Y;
+                    Math.Min(maximumHeight, workArea.Bottom - _initialResizeBounds.Y));
+                y = _initialResizeBounds.Y;
             }
             else
             {
                 var halfHeightDelta = _verticalResizeFromTop ? -pointerDelta : pointerDelta;
-                var centerY = _verticalResizeStartBounds.Y + (_verticalResizeStartBounds.Height / 2);
+                var centerY = _initialResizeBounds.Y + (_initialResizeBounds.Height / 2);
                 var maxHeightForCenter = Math.Max(
                     minimumHeight,
                     2 * Math.Min(centerY - workArea.Top, workArea.Bottom - centerY));
                 height = Math.Clamp(
-                    _verticalResizeStartBounds.Height + (2 * halfHeightDelta),
+                    _initialResizeBounds.Height + (2 * halfHeightDelta),
                     minimumHeight,
                     Math.Min(maximumHeight, maxHeightForCenter));
                 y = centerY - (height / 2);
             }
 
-            _appWindow.MoveAndResize(new RectInt32(
-                _verticalResizeStartBounds.X,
+            _currentResizeBounds = new RectInt32(
+                _initialResizeBounds.X,
                 y,
-                _verticalResizeStartBounds.Width,
-                height));
+                _initialResizeBounds.Width,
+                height);
+            _appWindow.MoveAndResize(_currentResizeBounds);
             ResetExpandedContentVisualState();
             e.Handled = true;
         }
@@ -1045,10 +1116,65 @@ namespace TrayDrop.Views
 
             _isVerticalResizeInProgress = false;
             ((UIElement)sender).ReleasePointerCapture(e.Pointer);
-            SaveCurrentPanelGeometry();
-            _surfaceState = SurfaceState.Expanded;
-            ApplyExpandedStateImmediately(applyBounds: false);
+            FinalizeUserResize();
             e.Handled = true;
+        }
+
+        private void BeginUserResize(ResizeKind resizeKind)
+        {
+            CancelActiveMorphAnimation();
+            CancelBoundsAnimation();
+            _isUserResizing = true;
+            _activeResizeKind = resizeKind;
+            _initialResizeBounds = new RectInt32(
+                _appWindow.Position.X,
+                _appWindow.Position.Y,
+                _appWindow.Size.Width,
+                _appWindow.Size.Height);
+            _currentResizeBounds = _initialResizeBounds;
+            _surfaceState = SurfaceState.UserResizing;
+            ResetExpandedContentVisualState();
+            TraySurface.Visibility = Visibility.Visible;
+            TraySurface.Opacity = 1;
+            CollapsedHandleRoot.Visibility = Visibility.Collapsed;
+        }
+
+        private void FinalizeUserResize()
+        {
+            if (!_isUserResizing)
+            {
+                return;
+            }
+
+            _currentResizeBounds = new RectInt32(
+                _appWindow.Position.X,
+                _appWindow.Position.Y,
+                _appWindow.Size.Width,
+                _appWindow.Size.Height);
+            _expandedWidth = Math.Max(MinExpandedWidth, ToEffectivePixels(_currentResizeBounds.Width));
+            _expandedHeight = Math.Max(MinExpandedHeight, ToEffectivePixels(_currentResizeBounds.Height));
+
+            _isUserResizing = false;
+            _isVerticalResizeInProgress = false;
+            _activeResizeKind = ResizeKind.None;
+            _surfaceState = _isSearchActive ? SurfaceState.SearchActive : SurfaceState.Expanded;
+
+            var updated = _settings.Clone();
+            updated.PanelWidth = _expandedWidth;
+            updated.PanelHeight = _expandedHeight;
+            updated.DockEdge = updated.IndicatorSide;
+            _settings = updated;
+            _isApplyingResizeSettings = true;
+            try
+            {
+                _settingsService.Save(updated);
+            }
+            finally
+            {
+                _isApplyingResizeSettings = false;
+            }
+
+            ApplyExpandedStateImmediately(applyBounds: false);
         }
 
         private void OnExternalDragEnter(object sender, DragEventArgs e)
@@ -1692,16 +1818,12 @@ namespace TrayDrop.Views
 
             if (message == WmEnterSizeMove && _isExpanded)
             {
-                CancelActiveMorphAnimation();
-                ApplyExpandedStateImmediately(applyBounds: false);
-                _surfaceState = SurfaceState.UserResizing;
+                BeginUserResize(ResizeKind.Native);
             }
 
             if (message == WmExitSizeMove && _isExpanded)
             {
-                SaveCurrentPanelGeometry();
-                _surfaceState = SurfaceState.Expanded;
-                ApplyExpandedStateImmediately(applyBounds: false);
+                DispatcherQueue.TryEnqueue(FinalizeUserResize);
             }
 
             return DefSubclassProc(hWnd, message, wParam, lParam);
@@ -1717,32 +1839,66 @@ namespace TrayDrop.Views
                 return HtClient;
             }
 
+            if (_isDockDragging || IsPointOverTopDockHandle(pointerX, pointerY, rect))
+            {
+                return HtClient;
+            }
+
             var resizeBorder = ToPhysicalPixels(ResizeBorderThickness);
-            var onLeft = pointerX >= rect.Left && pointerX < rect.Left + resizeBorder;
-            var onRight = pointerX <= rect.Right && pointerX > rect.Right - resizeBorder;
-            if (onLeft && _settings.IndicatorSide != "Left")
+            var onLeft = _settings.IndicatorSide != "Left" &&
+                         pointerX >= rect.Left && pointerX < rect.Left + resizeBorder;
+            var onRight = _settings.IndicatorSide != "Right" &&
+                          pointerX <= rect.Right && pointerX > rect.Right - resizeBorder;
+            var onTop = _settings.IndicatorSide != "Top" &&
+                        pointerY >= rect.Top && pointerY < rect.Top + resizeBorder;
+            var onBottom = pointerY <= rect.Bottom && pointerY > rect.Bottom - resizeBorder;
+
+            if (onTop && onLeft)
             {
-                return HtLeft;
+                return HtTopLeft;
             }
 
-            if (onRight && _settings.IndicatorSide != "Right")
+            if (onTop && onRight)
             {
-                return HtRight;
+                return HtTopRight;
             }
 
+            if (onBottom && onLeft)
+            {
+                return HtBottomLeft;
+            }
+
+            if (onBottom && onRight)
+            {
+                return HtBottomRight;
+            }
+
+            if (onLeft) return HtLeft;
+            if (onRight) return HtRight;
             return HtClient;
         }
 
-        private void SaveCurrentPanelGeometry()
+        private bool IsPointOverTopDockHandle(int pointerX, int pointerY, Rect windowRect)
         {
-            _expandedWidth = Math.Max(MinExpandedWidth, ToEffectivePixels(_appWindow.Size.Width));
-            _expandedHeight = Math.Max(MinExpandedHeight, ToEffectivePixels(_appWindow.Size.Height));
-            var updated = _settings.Clone();
-            updated.PanelWidth = _expandedWidth;
-            updated.PanelHeight = _expandedHeight;
-            updated.DockEdge = updated.IndicatorSide;
-            _settings = updated;
-            _settingsService.Save(updated);
+            if (!_isExpanded || TopDockHandle.ActualWidth <= 0 || TopDockHandle.ActualHeight <= 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                var origin = TopDockHandle.TransformToVisual(SurfaceRoot)
+                    .TransformPoint(new Windows.Foundation.Point(0, 0));
+                var left = windowRect.Left + ToPhysicalPixels(origin.X);
+                var top = windowRect.Top + ToPhysicalPixels(origin.Y);
+                var right = left + ToPhysicalPixels(TopDockHandle.ActualWidth);
+                var bottom = top + ToPhysicalPixels(TopDockHandle.ActualHeight);
+                return pointerX >= left && pointerX <= right && pointerY >= top && pointerY <= bottom;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private void ApplyMinimumTrackSize(nint lParam)
@@ -1820,6 +1976,14 @@ namespace TrayDrop.Views
             SearchActive,
             NativeFlyoutOpen,
             SettingsOpen
+        }
+
+        private enum ResizeKind
+        {
+            None,
+            Native,
+            Top,
+            Bottom
         }
 
         [StructLayout(LayoutKind.Sequential)]
