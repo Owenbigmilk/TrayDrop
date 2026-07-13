@@ -33,10 +33,12 @@ namespace TrayDrop.Views
         private const int CollapsedHitPaddingAcrossEdge = 16;
         private const int DefaultCollapsedHandleLength = 168;
         private const double DefaultCollapsedHandleOpacity = 0.56;
-        private const int ExpandedPanelCornerRadius = 30;
+        private const int TraySurfaceCornerRadius = 30;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
         private const int MaxExpandedHeight = 900;
+        private const int DwmwaWindowCornerPreference = 33;
+        private const int DwmwcpDoNotRound = 1;
 
         private const int GwlExStyle = -20;
         private const int SmCxScreen = 0;
@@ -73,7 +75,8 @@ namespace TrayDrop.Views
         private readonly DispatcherTimer _dragLeaveTimer;
         private readonly DispatcherTimer _dropConfirmationTimer;
         private readonly SubclassProc _subclassProc;
-        private readonly Visual _expandedPanelVisual;
+        private readonly Visual _traySurfaceVisual;
+        private readonly CompositionRoundedRectangleGeometry _traySurfaceClipGeometry;
         private bool _isExpanded;
         private bool _isExternalDragActive;
         private bool _isDraggingPositionHandle;
@@ -106,7 +109,10 @@ namespace TrayDrop.Views
         public EdgeTrayWindow(AppSettingsService settingsService)
         {
             InitializeComponent();
-            _expandedPanelVisual = ElementCompositionPreview.GetElementVisual(ExpandedPanel);
+            _traySurfaceVisual = ElementCompositionPreview.GetElementVisual(TraySurface);
+            _traySurfaceClipGeometry = _traySurfaceVisual.Compositor.CreateRoundedRectangleGeometry();
+            _traySurfaceVisual.Clip = _traySurfaceVisual.Compositor.CreateGeometricClip(_traySurfaceClipGeometry);
+            TraySurface.SizeChanged += (_, _) => UpdateTraySurfaceClip();
             _settingsService = settingsService;
             _settings = _settingsService.Current.Clone();
             _expandedWidth = _settings.PanelWidth;
@@ -121,6 +127,7 @@ namespace TrayDrop.Views
             _appWindow = AppWindow.GetFromWindowId(windowId);
 
             ConfigurePresenter();
+            DisableDwmRoundedCorners();
             HideFromTaskbar();
             ApplyCollapsedStateImmediately();
             SetAlwaysOnTop();
@@ -234,14 +241,14 @@ namespace TrayDrop.Views
             _isExpanded = true;
             _appWindow.MoveAndResize(GetExpandedBounds());
             ResetExpandedContentVisualState();
-            ExpandedPanel.Visibility = Visibility.Visible;
-            ExpandedPanel.Opacity = 1;
+            TraySurface.Visibility = Visibility.Visible;
+            TraySurface.Opacity = 1;
             CollapsedHandle.Opacity = 0;
 
             var startScale = GetCollapsedToExpandedScale();
             ConfigurePanelTransformOrigin();
-            _expandedPanelVisual.Scale = startScale;
-            _expandedPanelVisual.Opacity = (float)DefaultCollapsedHandleOpacity;
+            _traySurfaceVisual.Scale = startScale;
+            _traySurfaceVisual.Opacity = (float)DefaultCollapsedHandleOpacity;
             StartPanelMorphAnimation(Vector3.One, 1, ExpandDurationMs, FinishExpandAnimation);
         }
 
@@ -287,7 +294,7 @@ namespace TrayDrop.Views
             Action completed)
         {
             var version = ++_morphVersion;
-            var compositor = _expandedPanelVisual.Compositor;
+            var compositor = _traySurfaceVisual.Compositor;
             var easing = compositor.CreateCubicBezierEasingFunction(
                 new Vector2(0.1f, 0.9f),
                 new Vector2(0.2f, 1.0f));
@@ -298,8 +305,8 @@ namespace TrayDrop.Views
             opacityAnimation.InsertKeyFrame(1, targetOpacity, easing);
             opacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-            _expandedPanelVisual.StartAnimation(nameof(_expandedPanelVisual.Scale), scaleAnimation);
-            _expandedPanelVisual.StartAnimation(nameof(_expandedPanelVisual.Opacity), opacityAnimation);
+            _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Scale), scaleAnimation);
+            _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Opacity), opacityAnimation);
             batch.End();
             batch.Completed += (_, _) =>
             {
@@ -313,15 +320,15 @@ namespace TrayDrop.Views
         private void CancelActiveMorphAnimation()
         {
             _morphVersion++;
-            _expandedPanelVisual.StopAnimation(nameof(_expandedPanelVisual.Scale));
-            _expandedPanelVisual.StopAnimation(nameof(_expandedPanelVisual.Opacity));
+            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
+            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
         }
 
         private void ConfigurePanelTransformOrigin()
         {
             var width = Math.Max(1, _appWindow.Size.Width);
             var height = Math.Max(1, _appWindow.Size.Height);
-            _expandedPanelVisual.CenterPoint = _settings.IndicatorSide switch
+            _traySurfaceVisual.CenterPoint = _settings.IndicatorSide switch
             {
                 "Left" => new Vector3(0, height / 2f, 0),
                 "Top" => new Vector3(width / 2f, 0, 0),
@@ -463,9 +470,9 @@ namespace TrayDrop.Views
             ResetExpandedContentVisualState();
 
             SurfaceRoot.Opacity = 1;
-            ExpandedPanel.Opacity = 0;
-            ExpandedPanel.Visibility = Visibility.Collapsed;
-            ExpandedPanel.CornerRadius = new CornerRadius(ExpandedPanelCornerRadius);
+            TraySurface.Opacity = 0;
+            TraySurface.Visibility = Visibility.Collapsed;
+            TraySurface.CornerRadius = new CornerRadius(TraySurfaceCornerRadius);
             DropStateTint.Opacity = 0;
             CollapsedHandle.Visibility = Visibility.Visible;
             CollapsedHandle.CornerRadius = new CornerRadius(Math.Max(2, GetCollapsedVisibleThickness() / 2.0));
@@ -486,20 +493,20 @@ namespace TrayDrop.Views
             }
             ResetExpandedContentVisualState();
             SurfaceRoot.Opacity = 1;
-            ExpandedPanel.Visibility = Visibility.Visible;
-            ExpandedPanel.Opacity = 1;
-            ExpandedPanel.CornerRadius = new CornerRadius(ExpandedPanelCornerRadius);
+            TraySurface.Visibility = Visibility.Visible;
+            TraySurface.Opacity = 1;
+            TraySurface.CornerRadius = new CornerRadius(TraySurfaceCornerRadius);
             CollapsedHandle.Opacity = 0;
             UpdateItemsView();
         }
 
         private void ResetExpandedContentVisualState()
         {
-            _expandedPanelVisual.StopAnimation(nameof(_expandedPanelVisual.Scale));
-            _expandedPanelVisual.StopAnimation(nameof(_expandedPanelVisual.Opacity));
-            _expandedPanelVisual.Scale = Vector3.One;
-            _expandedPanelVisual.Opacity = 1;
-            ExpandedPanel.RenderTransform = null;
+            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
+            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
+            _traySurfaceVisual.Scale = Vector3.One;
+            _traySurfaceVisual.Opacity = 1;
+            TraySurface.RenderTransform = null;
             SurfaceRoot.Opacity = 1;
         }
 
@@ -528,6 +535,14 @@ namespace TrayDrop.Views
             return from + ((to - from) * progress);
         }
 
+        private void UpdateTraySurfaceClip()
+        {
+            _traySurfaceClipGeometry.Size = new Vector2(
+                (float)Math.Max(0, TraySurface.ActualWidth),
+                (float)Math.Max(0, TraySurface.ActualHeight));
+            _traySurfaceClipGeometry.CornerRadius = new Vector2(TraySurfaceCornerRadius);
+        }
+
         private void ConfigurePresenter()
         {
             if (_appWindow.Presenter is OverlappedPresenter presenter)
@@ -537,6 +552,16 @@ namespace TrayDrop.Views
                 presenter.IsMinimizable = false;
                 presenter.IsResizable = true;
             }
+        }
+
+        private void DisableDwmRoundedCorners()
+        {
+            var cornerPreference = DwmwcpDoNotRound;
+            DwmSetWindowAttribute(
+                _windowHandle,
+                DwmwaWindowCornerPreference,
+                ref cornerPreference,
+                Marshal.SizeOf<int>());
         }
 
         private void SetAlwaysOnTop()
@@ -1343,6 +1368,13 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
         private static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
+
+        [DllImport("dwmapi.dll", SetLastError = true)]
+        private static extern int DwmSetWindowAttribute(
+            nint hwnd,
+            int dwAttribute,
+            ref int pvAttribute,
+            int cbAttribute);
 
         [DllImport("comctl32.dll", SetLastError = true)]
         private static extern bool SetWindowSubclass(

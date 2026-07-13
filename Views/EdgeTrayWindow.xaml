@@ -39,7 +39,7 @@
         </Border>
 
         <Border
-            x:Name="ExpandedPanel"
+            x:Name="TraySurface"
             Padding="24,10,24,16"
             CornerRadius="30"
             BorderThickness="0"

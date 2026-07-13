@@ -173,18 +173,24 @@ namespace TrayDrop.Views
         private void RestoreWindowBounds(AppSettings settings)
         {
             var workArea = GetPrimaryWorkArea();
-            var width = Math.Clamp(settings.SettingsWindowWidth, MinimumWindowWidth, Math.Max(MinimumWindowWidth, workArea.Width));
-            var height = Math.Clamp(settings.SettingsWindowHeight, MinimumWindowHeight, Math.Max(MinimumWindowHeight, workArea.Height));
+            var minimumWidth = GetMinimumWindowWidthInPhysicalPixels();
+            var minimumHeight = GetMinimumWindowHeightInPhysicalPixels();
+            var width = Math.Clamp(settings.SettingsWindowWidth, minimumWidth, Math.Max(minimumWidth, workArea.Width));
+            var height = Math.Clamp(settings.SettingsWindowHeight, minimumHeight, Math.Max(minimumHeight, workArea.Height));
             var defaultLeft = workArea.Left + Math.Max(0, (workArea.Width - width) / 2);
             var defaultTop = workArea.Top + Math.Max(0, (workArea.Height - height) / 2);
-            var left = settings.SettingsWindowLeft < workArea.Left ||
-                       settings.SettingsWindowLeft + width > workArea.Right
-                ? defaultLeft
-                : settings.SettingsWindowLeft;
-            var top = settings.SettingsWindowTop < workArea.Top ||
-                      settings.SettingsWindowTop + height > workArea.Bottom
-                ? defaultTop
-                : settings.SettingsWindowTop;
+            var left = ClampRestoredOrigin(
+                settings.SettingsWindowLeft,
+                defaultLeft,
+                workArea.Left,
+                workArea.Right,
+                width);
+            var top = ClampRestoredOrigin(
+                settings.SettingsWindowTop,
+                defaultTop,
+                workArea.Top,
+                workArea.Bottom,
+                height);
 
             _appWindow.MoveAndResize(new RectInt32(left, top, width, height));
             if (settings.SettingsWindowLeft != left ||
@@ -201,17 +207,19 @@ namespace TrayDrop.Views
             SaveWindowBounds(
                 _appWindow.Position.X,
                 _appWindow.Position.Y,
-                Math.Max(MinimumWindowWidth, _appWindow.Size.Width),
-                Math.Max(MinimumWindowHeight, _appWindow.Size.Height));
+                Math.Max(GetMinimumWindowWidthInPhysicalPixels(), _appWindow.Size.Width),
+                Math.Max(GetMinimumWindowHeightInPhysicalPixels(), _appWindow.Size.Height));
         }
 
         private void SaveWindowBounds(int left, int top, int width, int height)
         {
+            var minimumWidth = GetMinimumWindowWidthInPhysicalPixels();
+            var minimumHeight = GetMinimumWindowHeightInPhysicalPixels();
             var updated = _settingsService.Current.Clone();
             updated.SettingsWindowLeft = left;
             updated.SettingsWindowTop = top;
-            updated.SettingsWindowWidth = Math.Max(MinimumWindowWidth, width);
-            updated.SettingsWindowHeight = Math.Max(MinimumWindowHeight, height);
+            updated.SettingsWindowWidth = Math.Max(minimumWidth, width);
+            updated.SettingsWindowHeight = Math.Max(minimumHeight, height);
             _settingsService.Save(updated);
         }
 
@@ -276,6 +284,7 @@ namespace TrayDrop.Views
             if (message == WmGetMinMaxInfo)
             {
                 ApplyMinimumTrackSize(lParam);
+                return 0;
             }
 
             return DefSubclassProc(hWnd, message, wParam, lParam);
@@ -289,10 +298,41 @@ namespace TrayDrop.Views
             Marshal.StructureToPtr(minMaxInfo, lParam, false);
         }
 
+        private int GetMinimumWindowWidthInPhysicalPixels()
+        {
+            return EffectivePixelsToPhysicalPixels(MinimumWindowWidth);
+        }
+
+        private int GetMinimumWindowHeightInPhysicalPixels()
+        {
+            return EffectivePixelsToPhysicalPixels(MinimumWindowHeight);
+        }
+
         private int EffectivePixelsToPhysicalPixels(int effectivePixels)
         {
-            var dpi = GetDpiForWindow(_windowHandle);
+            var dpi = Math.Max(96, GetDpiForWindow(_windowHandle));
             return (int)Math.Ceiling(effectivePixels * (dpi / 96.0));
+        }
+
+        private static int ClampRestoredOrigin(
+            int restoredOrigin,
+            int defaultOrigin,
+            int workAreaStart,
+            int workAreaEnd,
+            int size)
+        {
+            var maxOrigin = workAreaEnd - size;
+            if (maxOrigin < workAreaStart)
+            {
+                return workAreaStart;
+            }
+
+            if (restoredOrigin < workAreaStart || restoredOrigin > maxOrigin)
+            {
+                return Math.Clamp(defaultOrigin, workAreaStart, maxOrigin);
+            }
+
+            return restoredOrigin;
         }
 
         [StructLayout(LayoutKind.Sequential)]

@@ -83,8 +83,8 @@ namespace TrayDrop.Services
                 PanelSizePreset = preset,
                 SettingsWindowLeft = settings.SettingsWindowLeft,
                 SettingsWindowTop = settings.SettingsWindowTop,
-                SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 520, 1200),
-                SettingsWindowHeight = Math.Clamp(settings.SettingsWindowHeight, 640, 1000)
+                SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 520, 4096),
+                SettingsWindowHeight = Math.Clamp(settings.SettingsWindowHeight, 640, 4096)
             };
         }
     }
