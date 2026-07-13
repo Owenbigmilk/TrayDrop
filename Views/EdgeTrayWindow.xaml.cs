@@ -6,11 +6,13 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -87,6 +89,7 @@ namespace TrayDrop.Views
 
         private readonly AppWindow _appWindow;
         private readonly AppSettingsService _settingsService;
+        private readonly TrayItemPersistenceService _itemPersistenceService = new();
         private readonly ObservableCollection<TrayItem> _trayItems = new();
         private readonly ObservableCollection<TrayItem> _visibleTrayItems = new();
         private readonly nint _windowHandle;
@@ -108,6 +111,7 @@ namespace TrayDrop.Views
         private bool _isApplyingResizeSettings;
         private bool _isSettingsOpen;
         private bool _isSearchActive;
+        private bool _itemsLoadStarted;
         private bool _verticalResizeFromTop;
         private int _verticalResizeStartPointerY;
         private RectInt32 _initialResizeBounds;
@@ -128,6 +132,7 @@ namespace TrayDrop.Views
         private string _sortMode = "Custom";
         private string _filterMode = "All";
         private string _searchQuery = string.Empty;
+        private string? _previewItemId;
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
         private AppSettings _settings;
@@ -220,6 +225,11 @@ namespace TrayDrop.Views
         {
             Activate();
             SetAlwaysOnTop();
+            if (!_itemsLoadStarted)
+            {
+                _itemsLoadStarted = true;
+                _ = RestoreTrayItemsAsync();
+            }
             if (!_hasAppliedPostActivationBounds)
             {
                 _hasAppliedPostActivationBounds = true;
@@ -237,6 +247,20 @@ namespace TrayDrop.Views
                     SetAlwaysOnTop();
                 });
             }
+        }
+
+        private async Task RestoreTrayItemsAsync()
+        {
+            var restoredItems = await _itemPersistenceService.LoadAsync();
+            foreach (var item in restoredItems)
+            {
+                item.PropertyChanged += OnTrayItemPropertyChanged;
+                _trayItems.Add(item);
+            }
+
+            NormalizeCustomOrder();
+            UpdateItemsView();
+            await SaveTrayItemsAsync();
         }
 
         public void Expand()
@@ -442,7 +466,7 @@ namespace TrayDrop.Views
 
         private RectInt32 CalculateExpandedWindowBounds(string side, double offset)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var edgeInset = ToPhysicalPixels(EdgeInset);
             var minimumWidth = ToPhysicalPixels(MinExpandedWidth);
             var minimumHeight = ToPhysicalPixels(MinExpandedHeight);
@@ -474,7 +498,7 @@ namespace TrayDrop.Views
 
         private RectInt32 CalculateCollapsedWindowBounds(string side, double offset)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var visibleLength = ToPhysicalPixels(GetCollapsedVisibleLength());
             var visibleThickness = ToPhysicalPixels(GetCollapsedVisibleThickness());
             var hitPadding = ToPhysicalPixels(side == "Top" ? TopCollapsedHitPadding : CollapsedHitPadding);
@@ -879,7 +903,7 @@ namespace TrayDrop.Views
 
         private string? GetDockTargetSide(NativePoint cursor)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var threshold = ToPhysicalPixels(DockTargetThreshold);
             var topDistance = Math.Abs(cursor.Y - workArea.Top);
             var leftDistance = Math.Abs(cursor.X - workArea.Left);
@@ -919,7 +943,7 @@ namespace TrayDrop.Views
 
         private RectInt32 CalculatePointerAnchoredDockDragBounds(NativePoint cursor)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var x = cursor.X - _dockDragGrabOffsetInWindow.X;
             var y = cursor.Y - _dockDragGrabOffsetInWindow.Y;
             x = Math.Clamp(x, workArea.Left - _dockDragStartWindowBounds.Width + 32, workArea.Right - 32);
@@ -933,7 +957,7 @@ namespace TrayDrop.Views
 
         private double GetOffsetForDockTarget(string side, RectInt32 anchoredBounds)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             return side == "Top"
                 ? Math.Clamp(
                     (anchoredBounds.X - workArea.Left) /
@@ -949,7 +973,7 @@ namespace TrayDrop.Views
 
         private double GetDockMagneticStrength(string side, NativePoint cursor)
         {
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var distance = side switch
             {
                 "Left" => Math.Abs(cursor.X - workArea.Left),
@@ -1136,7 +1160,7 @@ namespace TrayDrop.Views
             }
 
             var pointerDelta = cursor.Y - _verticalResizeStartPointerY;
-            var workArea = GetPrimaryWorkArea();
+            var workArea = GetTargetWorkArea();
             var minimumHeight = ToPhysicalPixels(MinExpandedHeight);
             var maximumHeight = ToPhysicalPixels(MaxExpandedHeight);
             int height;
@@ -1356,6 +1380,7 @@ namespace TrayDrop.Views
                         ItemTypeText = isFolder ? "文件夹" : "文件",
                         IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
                         AddedAt = DateTimeOffset.Now,
+                        CustomOrderIndex = _trayItems.Count,
                         IsMissing = false
                     };
                     trayItem.PropertyChanged += OnTrayItemPropertyChanged;
@@ -1367,6 +1392,7 @@ namespace TrayDrop.Views
 
                 if (addedCount > 0)
                 {
+                    await SaveTrayItemsAsync();
                     ShowDropReceivedState();
                 }
                 else
@@ -1459,7 +1485,7 @@ namespace TrayDrop.Views
             var hasVisibleItems = _visibleTrayItems.Count > 0;
             var hasSearch = HasSearchQuery();
             var hasFilter = _filterMode != "All";
-            var hasSelection = _visibleTrayItems.Any(item => item.IsSelected);
+            var hasSelection = _trayItems.Any(item => item.IsSelected);
             var canReorder = _sortMode == "Custom" && !hasFilter && !hasSearch;
 
             TrayItemsList.CanDragItems = canReorder;
@@ -1506,7 +1532,7 @@ namespace TrayDrop.Views
             }
         }
 
-        private void OnClearItemsClicked(object sender, RoutedEventArgs e)
+        private async void OnClearItemsClicked(object sender, RoutedEventArgs e)
         {
             foreach (var item in _trayItems)
             {
@@ -1514,10 +1540,12 @@ namespace TrayDrop.Views
             }
 
             _trayItems.Clear();
+            ClosePreview();
             UpdateItemsView();
+            await SaveTrayItemsAsync();
         }
 
-        private void OnRemoveItemClicked(object sender, RoutedEventArgs e)
+        private async void OnRemoveItemClicked(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement { Tag: string id })
             {
@@ -1526,14 +1554,25 @@ namespace TrayDrop.Views
                 {
                     item.PropertyChanged -= OnTrayItemPropertyChanged;
                     _trayItems.Remove(item);
+                    if (_previewItemId == item.Id)
+                    {
+                        ClosePreview();
+                    }
+
+                    NormalizeCustomOrder();
                     UpdateItemsView();
+                    await SaveTrayItemsAsync();
                 }
             }
         }
 
-        private void OnPreviewItemClicked(object sender, RoutedEventArgs e)
+        private async void OnPreviewItemClicked(object sender, RoutedEventArgs e)
         {
-            // Preview will become a real detail surface in a later sprint.
+            var item = GetItemFromSender(sender);
+            if (item is not null)
+            {
+                await ShowPreviewAsync(item);
+            }
         }
 
         private void OnCopyPathClicked(object sender, RoutedEventArgs e)
@@ -1550,14 +1589,227 @@ namespace TrayDrop.Views
             Clipboard.Flush();
         }
 
-        private void OnOpenLocationClicked(object sender, RoutedEventArgs e)
+        private async void OnOpenItemClicked(object sender, RoutedEventArgs e)
         {
-            // Opening Explorer is intentionally deferred until item actions are hardened.
+            var item = GetItemFromSender(sender);
+            if (item is null)
+            {
+                return;
+            }
+
+            if (!SourceExists(item))
+            {
+                item.IsMissing = true;
+                await ShowPreviewAsync(item);
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo(item.SourcePath) { UseShellExecute = true });
+            }
+            catch
+            {
+                await ShowPreviewAsync(item, "无法使用系统默认应用打开此项目");
+            }
         }
 
-        private void OnTrayItemClicked(object sender, ItemClickEventArgs e)
+        private async void OnOpenLocationClicked(object sender, RoutedEventArgs e)
         {
-            // Single-click is reserved for future preview. It should not open files.
+            var item = GetItemFromSender(sender);
+            if (item is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (item.IsFolder && Directory.Exists(item.SourcePath))
+                {
+                    Process.Start(new ProcessStartInfo(item.SourcePath) { UseShellExecute = true });
+                    item.IsMissing = false;
+                    return;
+                }
+
+                if (!item.IsFolder && File.Exists(item.SourcePath))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe")
+                    {
+                        Arguments = $"/select,\"{item.SourcePath}\"",
+                        UseShellExecute = true
+                    });
+                    item.IsMissing = false;
+                    return;
+                }
+
+                item.IsMissing = true;
+                var existingParent = FindNearestExistingParent(item.SourcePath, item.IsFolder);
+                if (existingParent is not null)
+                {
+                    Process.Start(new ProcessStartInfo(existingParent) { UseShellExecute = true });
+                    await ShowPreviewAsync(item, "源项目不可用，已打开最近的现有文件夹");
+                }
+                else
+                {
+                    await ShowPreviewAsync(item);
+                }
+            }
+            catch
+            {
+                await ShowPreviewAsync(item, "无法打开项目所在位置");
+            }
+        }
+
+        private async void OnTrayItemClicked(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is TrayItem item)
+            {
+                await ShowPreviewAsync(item);
+            }
+        }
+
+        private void OnClosePreviewClicked(object sender, RoutedEventArgs e)
+        {
+            ClosePreview();
+        }
+
+        private async Task ShowPreviewAsync(TrayItem item, string? statusOverride = null)
+        {
+            _previewItemId = item.Id;
+            PreviewPanel.Visibility = Visibility.Visible;
+            PreviewTitle.Text = item.DisplayName;
+            PreviewTypeText.Text = $"类型：{(item.IsFolder ? "文件夹" : item.ItemTypeText)}";
+            PreviewPathText.Text = $"路径：{item.SourcePath}";
+            PreviewAddedText.Text = $"加入时间：{item.AddedAt.ToLocalTime():yyyy/M/d HH:mm}";
+            PreviewImage.Source = null;
+            PreviewImage.Visibility = Visibility.Collapsed;
+            PreviewTextContent.Text = string.Empty;
+            PreviewTextContent.Visibility = Visibility.Collapsed;
+
+            item.IsMissing = !SourceExists(item);
+            if (item.IsMissing)
+            {
+                PreviewStatusText.Text = statusOverride ?? "源文件已移动或删除";
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(statusOverride))
+            {
+                PreviewStatusText.Text = statusOverride;
+                return;
+            }
+
+            if (item.IsFolder)
+            {
+                PreviewStatusText.Text = "文件夹";
+                return;
+            }
+
+            var extension = Path.GetExtension(item.SourcePath).ToLowerInvariant();
+            if (extension is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp")
+            {
+                try
+                {
+                    var file = await StorageFile.GetFileFromPathAsync(item.SourcePath);
+                    using var stream = await file.OpenReadAsync();
+                    var bitmap = new BitmapImage();
+                    await bitmap.SetSourceAsync(stream);
+                    if (_previewItemId != item.Id)
+                    {
+                        return;
+                    }
+
+                    PreviewImage.Source = bitmap;
+                    PreviewImage.Visibility = Visibility.Visible;
+                    PreviewStatusText.Text = "图像预览";
+                }
+                catch
+                {
+                    PreviewStatusText.Text = "无法读取图像预览";
+                }
+
+                return;
+            }
+
+            if (extension is ".txt" or ".md" or ".csv" or ".json" or ".xml" or ".log" or ".cs" or ".xaml")
+            {
+                try
+                {
+                    var (content, truncated) = await ReadTextPreviewAsync(item.SourcePath);
+                    if (_previewItemId != item.Id)
+                    {
+                        return;
+                    }
+
+                    PreviewTextContent.Text = truncated ? content + "\n\n…内容已截断" : content;
+                    PreviewTextContent.Visibility = Visibility.Visible;
+                    PreviewStatusText.Text = "文本预览";
+                }
+                catch
+                {
+                    PreviewStatusText.Text = "无法读取文本预览，文件编码可能不受支持";
+                }
+
+                return;
+            }
+
+            PreviewStatusText.Text = "暂不支持预览此类型";
+        }
+
+        private static async Task<(string Content, bool Truncated)> ReadTextPreviewAsync(string path)
+        {
+            const int maximumCharacters = 12000;
+            await using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                bufferSize: 4096,
+                useAsync: true);
+            using var reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
+            var buffer = new char[maximumCharacters];
+            var count = await reader.ReadBlockAsync(buffer, 0, buffer.Length);
+            var trailingCharacter = new char[1];
+            var truncated = count == buffer.Length && await reader.ReadAsync(trailingCharacter, 0, 1) > 0;
+            return (new string(buffer, 0, count), truncated);
+        }
+
+        private void ClosePreview()
+        {
+            _previewItemId = null;
+            PreviewImage.Source = null;
+            PreviewImage.Visibility = Visibility.Collapsed;
+            PreviewTextContent.Text = string.Empty;
+            PreviewTextContent.Visibility = Visibility.Collapsed;
+            PreviewPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private static bool SourceExists(TrayItem item)
+        {
+            return item.IsFolder ? Directory.Exists(item.SourcePath) : File.Exists(item.SourcePath);
+        }
+
+        private static string? FindNearestExistingParent(string path, bool isFolder)
+        {
+            try
+            {
+                var candidate = isFolder ? Directory.GetParent(path)?.FullName : Path.GetDirectoryName(path);
+                while (!string.IsNullOrWhiteSpace(candidate))
+                {
+                    if (Directory.Exists(candidate))
+                    {
+                        return candidate;
+                    }
+
+                    candidate = Directory.GetParent(candidate)?.FullName;
+                }
+            }
+            catch
+            {
+                // Invalid or unavailable paths simply have no usable parent.
+            }
+
+            return null;
         }
 
         private void OnTrayItemsDragStarting(object sender, DragItemsStartingEventArgs e)
@@ -1577,13 +1829,15 @@ namespace TrayDrop.Views
             InternalReorderStarted?.Invoke(this, EventArgs.Empty);
         }
 
-        private void OnTrayItemsDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+        private async void OnTrayItemsDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
         {
             CommitVisibleOrderToMaster();
+            NormalizeCustomOrder();
             _isInternalReorderInProgress = false;
             _surfaceState = SurfaceState.Expanded;
             ApplyExpandedStateImmediately(applyBounds: false);
             InternalReorderEnded?.Invoke(this, EventArgs.Empty);
+            await SaveTrayItemsAsync();
         }
 
         private async void OnTrayItemDragOutStarting(UIElement sender, DragStartingEventArgs args)
@@ -1728,8 +1982,12 @@ namespace TrayDrop.Views
 
         private void UpdateSelectionStatus()
         {
-            var selectedCount = _visibleTrayItems.Count(item => item.IsSelected);
-            SelectionStatusText.Text = $"已选择 {selectedCount} 项";
+            var selectedCount = _trayItems.Count(item => item.IsSelected);
+            var visibleSelectedCount = _visibleTrayItems.Count(item => item.IsSelected);
+            SelectionStatusText.Text = selectedCount > visibleSelectedCount &&
+                                       (_filterMode != "All" || HasSearchQuery())
+                ? $"已选择 {selectedCount} 项，其中 {visibleSelectedCount} 项当前可见"
+                : $"已选择 {selectedCount} 项";
             SelectionStatusChip.Visibility = selectedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var hasFilter = _filterMode != "All";
@@ -2021,6 +2279,20 @@ namespace TrayDrop.Views
             }
         }
 
+        private void NormalizeCustomOrder()
+        {
+            for (var index = 0; index < _trayItems.Count; index++)
+            {
+                _trayItems[index].CustomOrderIndex = index;
+            }
+        }
+
+        private Task SaveTrayItemsAsync()
+        {
+            NormalizeCustomOrder();
+            return _itemPersistenceService.SaveAsync(_trayItems);
+        }
+
         private void OnSettingsClicked(object sender, RoutedEventArgs e)
         {
             SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -2210,7 +2482,38 @@ namespace TrayDrop.Views
             return Math.Max(1, (int)Math.Round(physicalPixels * 96.0 / GetDpiForWindow(_windowHandle)));
         }
 
-        private static NativeRect GetPrimaryWorkArea()
+        private NativeRect GetTargetWorkArea()
+        {
+            try
+            {
+                DisplayArea displayArea;
+                if (_settings.DisplayStrategy == "Pointer" && GetCursorPos(out var cursor))
+                {
+                    displayArea = DisplayArea.GetFromPoint(
+                        new PointInt32(cursor.X, cursor.Y),
+                        DisplayAreaFallback.Nearest);
+                }
+                else
+                {
+                    displayArea = DisplayArea.Primary;
+                }
+
+                var workArea = displayArea.WorkArea;
+                return new NativeRect
+                {
+                    Left = workArea.X,
+                    Top = workArea.Y,
+                    Right = workArea.X + workArea.Width,
+                    Bottom = workArea.Y + workArea.Height
+                };
+            }
+            catch
+            {
+                return GetPrimaryWorkAreaFallback();
+            }
+        }
+
+        private static NativeRect GetPrimaryWorkAreaFallback()
         {
             if (SystemParametersInfo(SpiGetWorkArea, 0, out var workArea, 0))
             {

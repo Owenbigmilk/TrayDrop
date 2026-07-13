@@ -25,12 +25,21 @@ namespace TrayDrop.Models
 
         public DateTimeOffset AddedAt { get; set; } = DateTimeOffset.Now;
 
+        public int CustomOrderIndex { get; set; }
+
         public bool IsFolder { get; set; }
 
         public bool IsMissing
         {
             get => _isMissing;
-            set => SetField(ref _isMissing, value);
+            set
+            {
+                if (SetField(ref _isMissing, value))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MissingStatusText)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SourceOpacity)));
+                }
+            }
         }
 
         public bool IsSelected
@@ -41,11 +50,18 @@ namespace TrayDrop.Models
                 if (SetField(ref _isSelected, value))
                 {
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectionActionText)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectionOverlayOpacity)));
                 }
             }
         }
 
         public string SelectionActionText => IsSelected ? "取消选择" : "选择";
+
+        public string MissingStatusText => IsMissing ? "源文件已移动或删除" : string.Empty;
+
+        public double SourceOpacity => IsMissing ? 0.52 : 1.0;
+
+        public double SelectionOverlayOpacity => IsSelected ? 0.10 : 0.0;
 
         public string AddedAtText => AddedAt.ToLocalTime().ToString("yyyy/M/d HH:mm");
 

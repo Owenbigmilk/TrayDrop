@@ -89,6 +89,26 @@
                         ValueChanged="OnSettingChanged" />
                 </StackPanel>
 
+                <StackPanel Spacing="6">
+                    <TextBlock Text="显示位置策略" />
+                    <ComboBox x:Name="DisplayStrategyComboBox" SelectionChanged="OnSettingChanged">
+                        <ComboBoxItem Content="主显示器" Tag="Primary" />
+                        <ComboBoxItem Content="鼠标所在显示器" Tag="Pointer" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <ToggleSwitch
+                        x:Name="StartupToggle"
+                        Header="开机时自动启动 FileTray"
+                        Toggled="OnStartupToggled" />
+                    <TextBlock
+                        x:Name="StartupStatusText"
+                        FontSize="12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Text="正在读取系统状态…" />
+                </StackPanel>
+
                 <Button Content="恢复默认设置" Click="OnResetClicked" />
             </StackPanel>
 

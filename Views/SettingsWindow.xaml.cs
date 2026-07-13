@@ -8,6 +8,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using TrayDrop.Models;
 using TrayDrop.Services;
+using Windows.ApplicationModel;
 using Windows.Graphics;
 using WinRT.Interop;
 
@@ -22,6 +23,7 @@ namespace TrayDrop.Views
         private readonly nint _windowHandle;
         private readonly SubclassProc _subclassProc;
         private bool _entranceAnimationPlayed;
+        private bool _isUpdatingStartup;
 
         private const uint SpiGetWorkArea = 0x0030;
         private const int MinimumWindowWidth = 520;
@@ -58,8 +60,10 @@ namespace TrayDrop.Views
             ThicknessSlider.Value = settings.IndicatorThickness;
             OffsetSlider.Value = settings.IndicatorOffset;
             SelectPanelSizePreset(settings.PanelSizePreset);
+            SelectDisplayStrategy(settings.DisplayStrategy);
 
             _isLoading = false;
+            _ = RefreshStartupStatusAsync();
         }
 
         private void OnSettingChanged(object sender, object e)
@@ -88,7 +92,8 @@ namespace TrayDrop.Views
             if (SideComboBox is null ||
                 ThicknessSlider is null ||
                 OffsetSlider is null ||
-                PanelSizeComboBox is null)
+                PanelSizeComboBox is null ||
+                DisplayStrategyComboBox is null)
             {
                 return;
             }
@@ -104,7 +109,92 @@ namespace TrayDrop.Views
             updated.PanelWidth = panelSize.Width;
             updated.PanelHeight = panelSize.Height;
             updated.PanelSizePreset = panelSizePreset;
+            updated.DisplayStrategy = GetSelectedDisplayStrategy();
             _settingsService.Save(updated);
+        }
+
+        private string GetSelectedDisplayStrategy()
+        {
+            return DisplayStrategyComboBox.SelectedItem is ComboBoxItem { Tag: string strategy }
+                ? strategy
+                : "Primary";
+        }
+
+        private void SelectDisplayStrategy(string strategy)
+        {
+            for (var index = 0; index < DisplayStrategyComboBox.Items.Count; index++)
+            {
+                if (DisplayStrategyComboBox.Items[index] is ComboBoxItem { Tag: string tag } && tag == strategy)
+                {
+                    DisplayStrategyComboBox.SelectedIndex = index;
+                    return;
+                }
+            }
+
+            DisplayStrategyComboBox.SelectedIndex = 0;
+        }
+
+        private async void OnStartupToggled(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized || _isLoading || _isUpdatingStartup)
+            {
+                return;
+            }
+
+            _isUpdatingStartup = true;
+            try
+            {
+                var startupTask = await StartupTask.GetAsync("FileTrayStartup");
+                if (StartupToggle.IsOn)
+                {
+                    if (startupTask.State == StartupTaskState.Disabled)
+                    {
+                        await startupTask.RequestEnableAsync();
+                    }
+                }
+                else if (startupTask.State == StartupTaskState.Enabled)
+                {
+                    startupTask.Disable();
+                }
+            }
+            catch
+            {
+                // The status refresh below reports unsupported configurations honestly.
+            }
+            finally
+            {
+                _isUpdatingStartup = false;
+                await RefreshStartupStatusAsync();
+            }
+        }
+
+        private async System.Threading.Tasks.Task RefreshStartupStatusAsync()
+        {
+            _isUpdatingStartup = true;
+            try
+            {
+                var startupTask = await StartupTask.GetAsync("FileTrayStartup");
+                StartupToggle.IsOn = startupTask.State == StartupTaskState.Enabled;
+                StartupStatusText.Text = startupTask.State switch
+                {
+                    StartupTaskState.Enabled => "已启用",
+                    StartupTaskState.Disabled => "已关闭",
+                    StartupTaskState.DisabledByUser => "需要在系统设置中允许",
+                    StartupTaskState.DisabledByPolicy => "需要在系统设置中允许",
+                    _ => "当前系统不支持此方式"
+                };
+                StartupToggle.IsEnabled = startupTask.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
+            }
+            catch
+            {
+                StartupToggle.IsOn = false;
+                StartupToggle.IsEnabled = false;
+                StartupStatusText.Text = "当前系统不支持此方式";
+            }
+            finally
+            {
+                _isUpdatingStartup = false;
+            }
         }
 
         private string GetSelectedSide()

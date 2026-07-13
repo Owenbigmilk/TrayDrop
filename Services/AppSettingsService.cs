@@ -74,6 +74,9 @@ namespace TrayDrop.Services
             var preset = settings.PanelSizePreset is "Compact" or "Standard" or "Relaxed"
                 ? settings.PanelSizePreset
                 : "Standard";
+            var displayStrategy = settings.DisplayStrategy is "Primary" or "Pointer"
+                ? settings.DisplayStrategy
+                : "Primary";
 
             return new AppSettings
             {
@@ -84,6 +87,7 @@ namespace TrayDrop.Services
                 PanelWidth = Math.Clamp(settings.PanelWidth, 260, 1600),
                 PanelHeight = Math.Clamp(settings.PanelHeight, 360, 900),
                 PanelSizePreset = preset,
+                DisplayStrategy = displayStrategy,
                 SettingsWindowLeft = settings.SettingsWindowLeft,
                 SettingsWindowTop = settings.SettingsWindowTop,
                 SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 520, 4096),

@@ -16,6 +16,8 @@ namespace TrayDrop.Models
 
         public string PanelSizePreset { get; set; } = "Standard";
 
+        public string DisplayStrategy { get; set; } = "Primary";
+
         public int SettingsWindowLeft { get; set; } = -1;
 
         public int SettingsWindowTop { get; set; } = -1;
@@ -35,6 +37,7 @@ namespace TrayDrop.Models
                 PanelWidth = PanelWidth,
                 PanelHeight = PanelHeight,
                 PanelSizePreset = PanelSizePreset,
+                DisplayStrategy = DisplayStrategy,
                 SettingsWindowLeft = SettingsWindowLeft,
                 SettingsWindowTop = SettingsWindowTop,
                 SettingsWindowWidth = SettingsWindowWidth,

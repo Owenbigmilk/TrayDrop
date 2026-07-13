@@ -390,6 +390,18 @@
                                                         Click="OnPreviewItemClicked"
                                                         FontFamily="Microsoft YaHei UI"
                                                         Language="zh-CN" />
+                                                    <MenuFlyoutItem
+                                                        Text="打开"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnOpenItemClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
+                                                    <MenuFlyoutItem
+                                                        Text="打开所在位置"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnOpenLocationClicked"
+                                                        FontFamily="Microsoft YaHei UI"
+                                                        Language="zh-CN" />
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem
                                                         Text="{Binding SelectionActionText}"
@@ -402,12 +414,6 @@
                                                         Text="复制路径"
                                                         Tag="{Binding Id}"
                                                         Click="OnCopyPathClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
-                                                    <MenuFlyoutItem
-                                                        Text="打开所在位置"
-                                                        Tag="{Binding Id}"
-                                                        Click="OnOpenLocationClicked"
                                                         FontFamily="Microsoft YaHei UI"
                                                         Language="zh-CN" />
                                                     <MenuFlyoutSeparator />
@@ -427,6 +433,14 @@
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
+                                                <Border
+                                                    Grid.ColumnSpan="4"
+                                                    Margin="-8"
+                                                    CornerRadius="14"
+                                                    Background="{ThemeResource AccentFillColorTertiaryBrush}"
+                                                    IsHitTestVisible="False"
+                                                    Opacity="{Binding SelectionOverlayOpacity}" />
+
                                                 <CheckBox
                                                     Grid.Column="0"
                                                     IsChecked="{Binding IsSelected, Mode=TwoWay}"
@@ -437,6 +451,7 @@
                                                     Grid.Column="1"
                                                     ColumnSpacing="12"
                                                     CanDrag="True"
+                                                    Opacity="{Binding SourceOpacity}"
                                                     DragStarting="OnTrayItemDragOutStarting"
                                                     DropCompleted="OnTrayItemDragOutCompleted">
                                                     <Grid.ColumnDefinitions>
@@ -465,6 +480,11 @@
                                                             Text="{Binding AddedAtText}"
                                                             FontSize="12"
                                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                            TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock
+                                                            Text="{Binding MissingStatusText}"
+                                                            FontSize="12"
+                                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                                             TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                 </Grid>
@@ -506,6 +526,79 @@
                                 CornerRadius="18"
                                 Click="OnClearItemsClicked" />
                         </Grid>
+
+                        <Border
+                            x:Name="PreviewPanel"
+                            Margin="4"
+                            Padding="18"
+                            CornerRadius="22"
+                            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            Visibility="Collapsed"
+                            Canvas.ZIndex="20">
+                            <Grid RowSpacing="14">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        x:Name="PreviewTitle"
+                                        FontSize="18"
+                                        FontWeight="SemiBold"
+                                        TextTrimming="CharacterEllipsis"
+                                        VerticalAlignment="Center" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Width="34"
+                                        Height="34"
+                                        MinWidth="34"
+                                        Padding="0"
+                                        CornerRadius="17"
+                                        Click="OnClosePreviewClicked"
+                                        AutomationProperties.Name="关闭预览">
+                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                    </Button>
+                                </Grid>
+
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Spacing="12">
+                                        <Image
+                                            x:Name="PreviewImage"
+                                            MaxHeight="260"
+                                            Stretch="Uniform"
+                                            Visibility="Collapsed" />
+                                        <TextBlock
+                                            x:Name="PreviewStatusText"
+                                            FontSize="14"
+                                            FontWeight="SemiBold"
+                                            TextWrapping="Wrap" />
+                                        <TextBlock
+                                            x:Name="PreviewTextContent"
+                                            FontFamily="Consolas"
+                                            FontSize="12"
+                                            IsTextSelectionEnabled="True"
+                                            TextWrapping="Wrap"
+                                            Visibility="Collapsed" />
+                                        <Border
+                                            Padding="12"
+                                            CornerRadius="14"
+                                            Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock x:Name="PreviewTypeText" FontSize="12" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="PreviewPathText" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                                <TextBlock x:Name="PreviewAddedText" FontSize="12" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
                     </Grid>
                 </Grid>
 
