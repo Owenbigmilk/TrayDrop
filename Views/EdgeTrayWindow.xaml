@@ -41,11 +41,10 @@
             <Border
                 x:Name="CollapsedHandlePill"
                 CornerRadius="18"
-                Opacity="0.56">
-                <Border.Background>
-                    <SolidColorBrush Color="{ThemeResource SystemAccentColor}" />
-                </Border.Background>
-            </Border>
+                Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                Opacity="0.78" />
         </Grid>
 
         <Border
@@ -78,6 +77,16 @@
                     BorderThickness="2"
                     Opacity="0"
                     IsHitTestVisible="False" />
+
+                <InfoBar
+                    x:Name="OperationInfoBar"
+                    Grid.RowSpan="3"
+                    Margin="4,44,4,0"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Top"
+                    IsClosable="True"
+                    IsOpen="False"
+                    Canvas.ZIndex="50" />
 
                 <Grid RowSpacing="10">
                     <Grid.RowDefinitions>

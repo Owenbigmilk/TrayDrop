@@ -18,6 +18,8 @@ namespace TrayDrop.Models
 
         public string DisplayStrategy { get; set; } = "Primary";
 
+        public bool HasSeenFirstRunGuide { get; set; }
+
         public int SettingsWindowLeft { get; set; } = -1;
 
         public int SettingsWindowTop { get; set; } = -1;
@@ -38,6 +40,7 @@ namespace TrayDrop.Models
                 PanelHeight = PanelHeight,
                 PanelSizePreset = PanelSizePreset,
                 DisplayStrategy = DisplayStrategy,
+                HasSeenFirstRunGuide = HasSeenFirstRunGuide,
                 SettingsWindowLeft = SettingsWindowLeft,
                 SettingsWindowTop = SettingsWindowTop,
                 SettingsWindowWidth = SettingsWindowWidth,

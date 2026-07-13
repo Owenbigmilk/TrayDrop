@@ -84,6 +84,7 @@ namespace TrayDrop.Views
             defaults.SettingsWindowTop = _settingsService.Current.SettingsWindowTop;
             defaults.SettingsWindowWidth = _settingsService.Current.SettingsWindowWidth;
             defaults.SettingsWindowHeight = _settingsService.Current.SettingsWindowHeight;
+            defaults.HasSeenFirstRunGuide = _settingsService.Current.HasSeenFirstRunGuide;
             LoadSettings(defaults);
             _settingsService.Save(defaults);
         }
@@ -180,8 +181,8 @@ namespace TrayDrop.Views
                 {
                     StartupTaskState.Enabled => "已启用",
                     StartupTaskState.Disabled => "已关闭",
-                    StartupTaskState.DisabledByUser => "需要在系统设置中允许",
-                    StartupTaskState.DisabledByPolicy => "需要在系统设置中允许",
+                    StartupTaskState.DisabledByUser => "开机启动未被系统允许",
+                    StartupTaskState.DisabledByPolicy => "开机启动未被系统允许",
                     _ => "当前系统不支持此方式"
                 };
                 StartupToggle.IsEnabled = startupTask.State is StartupTaskState.Enabled or StartupTaskState.Disabled;

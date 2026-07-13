@@ -27,8 +27,11 @@ namespace TrayDrop.Services
             _itemsPath = Path.Combine(localFolderPath, "tray-items.json");
         }
 
+        public string? LastLoadMessage { get; private set; }
+
         public async Task<IReadOnlyList<TrayItem>> LoadAsync()
         {
+            LastLoadMessage = null;
             try
             {
                 if (!File.Exists(_itemsPath))
@@ -40,14 +43,26 @@ namespace TrayDrop.Services
                 var records = JsonSerializer.Deserialize<List<PersistedTrayItem>>(json, _jsonOptions);
                 if (records is null)
                 {
+                    LastLoadMessage = "列表数据损坏，已自动重置";
                     return Array.Empty<TrayItem>();
                 }
 
-                return await Task.Run(() => RestoreItems(records)).ConfigureAwait(false);
+                var result = await Task.Run(() => RestoreItems(records)).ConfigureAwait(false);
+                if (result.HadFailures)
+                {
+                    LastLoadMessage = "部分暂存项目无法恢复";
+                }
+
+                return result.Items;
+            }
+            catch (JsonException)
+            {
+                LastLoadMessage = "列表数据损坏，已自动重置";
+                return Array.Empty<TrayItem>();
             }
             catch
             {
-                // Missing, invalid, or inaccessible persistence must never prevent startup.
+                LastLoadMessage = "无法恢复暂存列表";
                 return Array.Empty<TrayItem>();
             }
         }
@@ -85,44 +100,66 @@ namespace TrayDrop.Services
             }
         }
 
-        private static IReadOnlyList<TrayItem> RestoreItems(IEnumerable<PersistedTrayItem> records)
+        private static RestoreResult RestoreItems(IEnumerable<PersistedTrayItem> records)
         {
             var uniquePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var items = new List<TrayItem>();
+            var hadFailures = false;
 
-            foreach (var record in records.OrderBy(record => record.CustomOrderIndex))
+            foreach (var record in records.OrderBy(record => record?.CustomOrderIndex ?? int.MaxValue))
             {
-                if (string.IsNullOrWhiteSpace(record.SourcePath) || !uniquePaths.Add(record.SourcePath))
+                if (record is null)
+                {
+                    hadFailures = true;
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(record.SourcePath))
+                {
+                    hadFailures = true;
+                    continue;
+                }
+
+                if (!uniquePaths.Add(record.SourcePath))
                 {
                     continue;
                 }
 
-                var isMissing = record.IsFolder
-                    ? !Directory.Exists(record.SourcePath)
-                    : !File.Exists(record.SourcePath);
-                items.Add(new TrayItem
+                try
                 {
-                    Id = string.IsNullOrWhiteSpace(record.Id) ? Guid.NewGuid().ToString("N") : record.Id,
-                    DisplayName = string.IsNullOrWhiteSpace(record.DisplayName)
-                        ? Path.GetFileName(record.SourcePath.TrimEnd(Path.DirectorySeparatorChar))
-                        : record.DisplayName,
-                    SourcePath = record.SourcePath,
-                    IsFolder = record.IsFolder,
-                    ItemTypeText = string.IsNullOrWhiteSpace(record.ItemTypeText)
-                        ? record.IsFolder ? "文件夹" : "文件"
-                        : record.ItemTypeText,
-                    IconGlyph = string.IsNullOrWhiteSpace(record.IconGlyph)
-                        ? record.IsFolder ? "\uE8B7" : "\uE8A5"
-                        : record.IconGlyph,
-                    AddedAt = record.AddedAt == default ? DateTimeOffset.Now : record.AddedAt,
-                    CustomOrderIndex = items.Count,
-                    IsMissing = isMissing,
-                    IsSelected = false
-                });
+                    var isMissing = record.IsFolder
+                        ? !Directory.Exists(record.SourcePath)
+                        : !File.Exists(record.SourcePath);
+                    items.Add(new TrayItem
+                    {
+                        Id = string.IsNullOrWhiteSpace(record.Id) ? Guid.NewGuid().ToString("N") : record.Id,
+                        DisplayName = string.IsNullOrWhiteSpace(record.DisplayName)
+                            ? Path.GetFileName(record.SourcePath.TrimEnd(Path.DirectorySeparatorChar))
+                            : record.DisplayName,
+                        SourcePath = record.SourcePath,
+                        IsFolder = record.IsFolder,
+                        ItemTypeText = string.IsNullOrWhiteSpace(record.ItemTypeText)
+                            ? record.IsFolder ? "文件夹" : "文件"
+                            : record.ItemTypeText,
+                        IconGlyph = string.IsNullOrWhiteSpace(record.IconGlyph)
+                            ? record.IsFolder ? "\uE8B7" : "\uE8A5"
+                            : record.IconGlyph,
+                        AddedAt = record.AddedAt == default ? DateTimeOffset.Now : record.AddedAt,
+                        CustomOrderIndex = items.Count,
+                        IsMissing = isMissing,
+                        IsSelected = false
+                    });
+                }
+                catch
+                {
+                    hadFailures = true;
+                }
             }
 
-            return items;
+            return new RestoreResult(items, hadFailures);
         }
+
+        private sealed record RestoreResult(IReadOnlyList<TrayItem> Items, bool HadFailures);
 
         private sealed class PersistedTrayItem
         {

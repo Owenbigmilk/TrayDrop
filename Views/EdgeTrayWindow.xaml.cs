@@ -40,7 +40,7 @@ namespace TrayDrop.Views
         private const int DefaultCollapsedHandleLength = 96;
         private const int CollapsedHitPadding = 3;
         private const int TopCollapsedHitPadding = 8;
-        private const double DefaultCollapsedHandleOpacity = 0.56;
+        private const double DefaultCollapsedHandleOpacity = 0.78;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
         private const int DockSnapDurationMs = 200;
@@ -187,6 +187,7 @@ namespace TrayDrop.Views
             Closed += (_, _) =>
             {
                 CancelBoundsAnimation();
+                _settingsService.SettingsChanged -= OnSettingsChanged;
                 RemoveWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId);
             };
 
@@ -266,6 +267,10 @@ namespace TrayDrop.Views
             NormalizeCustomOrder();
             UpdateItemsView();
             await SaveTrayItemsAsync();
+            if (!string.IsNullOrWhiteSpace(_itemPersistenceService.LastLoadMessage))
+            {
+                ShowUserMessage(_itemPersistenceService.LastLoadMessage, InfoBarSeverity.Warning);
+            }
         }
 
         public void Expand()
@@ -1409,6 +1414,7 @@ namespace TrayDrop.Views
             catch
             {
                 ShowNormalState();
+                ShowUserMessage("无法暂存这些项目", InfoBarSeverity.Error);
             }
         }
 
@@ -1460,6 +1466,13 @@ namespace TrayDrop.Views
             DropStateTint.Opacity = 0;
             StateIconSurface.Opacity = 1;
             UpdateItemsView();
+        }
+
+        private void ShowUserMessage(string message, InfoBarSeverity severity)
+        {
+            OperationInfoBar.Message = message;
+            OperationInfoBar.Severity = severity;
+            OperationInfoBar.IsOpen = true;
         }
 
         private void ShowDragOverState()
@@ -1597,10 +1610,17 @@ namespace TrayDrop.Views
                 return;
             }
 
-            var dataPackage = new DataPackage();
-            dataPackage.SetText(item.SourcePath);
-            Clipboard.SetContent(dataPackage);
-            Clipboard.Flush();
+            try
+            {
+                var dataPackage = new DataPackage();
+                dataPackage.SetText(item.SourcePath);
+                Clipboard.SetContent(dataPackage);
+                Clipboard.Flush();
+            }
+            catch
+            {
+                ShowUserMessage("无法复制路径", InfoBarSeverity.Error);
+            }
         }
 
         private async void OnOpenItemClicked(object sender, RoutedEventArgs e)
@@ -1624,7 +1644,7 @@ namespace TrayDrop.Views
             }
             catch
             {
-                await ShowPreviewAsync(item, "无法使用系统默认应用打开此项目");
+                await ShowPreviewAsync(item, "无法打开此文件");
             }
         }
 
@@ -1670,7 +1690,7 @@ namespace TrayDrop.Views
             }
             catch
             {
-                await ShowPreviewAsync(item, "无法打开项目所在位置");
+                await ShowPreviewAsync(item, "无法打开所在位置");
             }
         }
 
@@ -1739,7 +1759,7 @@ namespace TrayDrop.Views
                 }
                 catch
                 {
-                    PreviewStatusText.Text = "无法读取图像预览";
+                    PreviewStatusText.Text = "无法预览此文件";
                 }
 
                 return;
@@ -1761,7 +1781,7 @@ namespace TrayDrop.Views
                 }
                 catch
                 {
-                    PreviewStatusText.Text = "无法读取文本预览，文件编码可能不受支持";
+                    PreviewStatusText.Text = "无法预览此文件";
                 }
 
                 return;
@@ -1890,6 +1910,7 @@ namespace TrayDrop.Views
                 if (storageItems.Count == 0)
                 {
                     args.Cancel = true;
+                    ShowUserMessage("拖出失败，请确认源文件仍然存在", InfoBarSeverity.Warning);
                     return;
                 }
 
@@ -1904,6 +1925,11 @@ namespace TrayDrop.Views
                 ShowNormalState();
                 _dragOutDistanceTimer.Stop();
                 _dragOutDistanceTimer.Start();
+            }
+            catch
+            {
+                args.Cancel = true;
+                ShowUserMessage("拖出失败，请确认源文件仍然存在", InfoBarSeverity.Error);
             }
             finally
             {

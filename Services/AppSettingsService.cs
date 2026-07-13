@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using TrayDrop.Models;
+using Windows.Storage;
 
 namespace TrayDrop.Services
 {
@@ -11,11 +12,10 @@ namespace TrayDrop.Services
 
         public AppSettingsService()
         {
-            var settingsDirectory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TrayDrop");
+            var settingsDirectory = ApplicationData.Current.LocalFolder.Path;
             Directory.CreateDirectory(settingsDirectory);
             _settingsPath = Path.Combine(settingsDirectory, "settings.json");
+            TryMigrateLegacySettings(_settingsPath);
             Current = Load();
         }
 
@@ -64,6 +64,31 @@ namespace TrayDrop.Services
             return new AppSettings();
         }
 
+        private static void TryMigrateLegacySettings(string destinationPath)
+        {
+            try
+            {
+                if (File.Exists(destinationPath))
+                {
+                    return;
+                }
+
+                var legacyDirectory = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "TrayDrop");
+                var legacyPath = Path.Combine(legacyDirectory, "settings.json");
+                if (!string.Equals(legacyPath, destinationPath, StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(legacyPath))
+                {
+                    File.Copy(legacyPath, destinationPath, overwrite: false);
+                }
+            }
+            catch
+            {
+                // Migration failure falls back to the current packaged settings location.
+            }
+        }
+
         private static AppSettings Sanitize(AppSettings settings)
         {
             var side = settings.DockEdge is "Left" or "Right" or "Top"
@@ -88,6 +113,7 @@ namespace TrayDrop.Services
                 PanelHeight = Math.Clamp(settings.PanelHeight, 360, 900),
                 PanelSizePreset = preset,
                 DisplayStrategy = displayStrategy,
+                HasSeenFirstRunGuide = settings.HasSeenFirstRunGuide,
                 SettingsWindowLeft = settings.SettingsWindowLeft,
                 SettingsWindowTop = settings.SettingsWindowTop,
                 SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 520, 4096),

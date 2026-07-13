@@ -12,7 +12,9 @@
         <Border
             Margin="2"
             CornerRadius="4"
-            Background="{ThemeResource AccentFillColorDefaultBrush}"
-            Opacity="0.56" />
+            Background="{ThemeResource ControlFillColorSecondaryBrush}"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            Opacity="0.78" />
     </Grid>
 </Window>

@@ -31,6 +31,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.Resources>
                 <Style TargetType="TextBlock">
@@ -137,7 +138,23 @@
                 </StackPanel>
             </StackPanel>
 
-                <StackPanel Grid.Row="3" Spacing="4">
+                <StackPanel Grid.Row="3" Spacing="10">
+                    <TextBlock Text="帮助" FontSize="18" FontWeight="SemiBold" />
+                    <Expander Header="使用说明" HorizontalAlignment="Stretch">
+                        <StackPanel Padding="4,10,4,4" Spacing="8">
+                            <TextBlock Text="1. 将文件拖入屏幕边缘浮标" TextWrapping="Wrap" />
+                            <TextBlock Text="2. 悬停打开 TrayDrop" TextWrapping="Wrap" />
+                            <TextBlock Text="3. 搜索、筛选或预览文件" TextWrapping="Wrap" />
+                            <TextBlock Text="4. 勾选需要的文件并拖出" TextWrapping="Wrap" />
+                            <TextBlock
+                                Text="5. 移除卡片不会删除原文件"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+
+                <StackPanel Grid.Row="4" Spacing="4">
                 <TextBlock Text="关于" FontSize="18" FontWeight="SemiBold" />
                 <TextBlock Text="TrayDrop 暂寄" />
                 <TextBlock Text="作者 Junwei Wen" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

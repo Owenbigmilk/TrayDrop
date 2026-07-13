@@ -11,6 +11,7 @@ namespace TrayDrop
         private TrayIconService? _trayIconService;
         private EdgeIndicatorService? _edgeIndicatorService;
         private SettingsWindow? _settingsWindow;
+        private WelcomeWindow? _welcomeWindow;
         private readonly AppSettingsService _settingsService;
         private readonly DispatcherTimer _collapseTimer;
         private bool _isPointerOverSurface;
@@ -64,6 +65,25 @@ namespace TrayDrop
             }
 
             _edgeIndicatorService.Show();
+            ShowFirstRunGuideIfNeeded();
+        }
+
+        private void ShowFirstRunGuideIfNeeded()
+        {
+            if (_settingsService.Current.HasSeenFirstRunGuide || _welcomeWindow is not null)
+            {
+                return;
+            }
+
+            _welcomeWindow = new WelcomeWindow();
+            _welcomeWindow.Closed += (_, _) =>
+            {
+                _welcomeWindow = null;
+                var updated = _settingsService.Current.Clone();
+                updated.HasSeenFirstRunGuide = true;
+                _settingsService.Save(updated);
+            };
+            _welcomeWindow.Activate();
         }
 
         private void ShowTrayPreview()
@@ -237,6 +257,8 @@ namespace TrayDrop
                 _edgeIndicatorService.SettingsRequested -= OnSettingsRequested;
             }
 
+            _welcomeWindow?.Close();
+            _welcomeWindow = null;
             _edgeIndicatorService?.Dispose();
             _edgeIndicatorService = null;
             _settingsWindow?.Close();
