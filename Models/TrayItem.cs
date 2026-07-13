@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Microsoft.UI.Xaml.Media;
 
 namespace TrayDrop.Models
 {
@@ -10,6 +11,7 @@ namespace TrayDrop.Models
         private bool _canMoveDown;
         private bool _isMissing;
         private bool _isSelected;
+        private ImageSource? _thumbnailSource;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -38,6 +40,7 @@ namespace TrayDrop.Models
                 {
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(MissingStatusText)));
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SourceOpacity)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DisplayIconGlyph)));
                 }
             }
         }
@@ -56,6 +59,14 @@ namespace TrayDrop.Models
         }
 
         public string SelectionActionText => IsSelected ? "取消选择" : "选择";
+
+        public ImageSource? ThumbnailSource
+        {
+            get => _thumbnailSource;
+            set => SetField(ref _thumbnailSource, value);
+        }
+
+        public string DisplayIconGlyph => IsMissing ? "\uE783" : IconGlyph;
 
         public string MissingStatusText => IsMissing ? "源文件已移动或删除" : string.Empty;
 

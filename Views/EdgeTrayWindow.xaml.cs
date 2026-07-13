@@ -21,6 +21,7 @@ using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.Storage;
+using Windows.Storage.FileProperties;
 using Windows.System;
 using WinRT.Interop;
 using TrayDrop.Models;
@@ -105,6 +106,8 @@ namespace TrayDrop.Views
         private bool _isExternalDragActive;
         private bool _isDockDragging;
         private bool _isInternalReorderInProgress;
+        private bool _isReorderArmed;
+        private bool _canUseInternalReorder;
         private bool _isDraggingItemsOut;
         private bool _isVerticalResizeInProgress;
         private bool _isUserResizing;
@@ -257,6 +260,7 @@ namespace TrayDrop.Views
             {
                 item.PropertyChanged += OnTrayItemPropertyChanged;
                 _trayItems.Add(item);
+                _ = LoadThumbnailAsync(item);
             }
 
             NormalizeCustomOrder();
@@ -1386,6 +1390,7 @@ namespace TrayDrop.Views
                     };
                     trayItem.PropertyChanged += OnTrayItemPropertyChanged;
                     _trayItems.Add(trayItem);
+                    _ = LoadThumbnailAsync(trayItem);
                     addedCount++;
                 }
 
@@ -1493,9 +1498,8 @@ namespace TrayDrop.Views
             var hasSelection = _trayItems.Any(item => item.IsSelected);
             var canReorder = _sortMode == "Custom" && !hasFilter && !hasSearch;
 
-            TrayItemsList.CanDragItems = canReorder;
-            TrayItemsList.CanReorderItems = canReorder;
-            TrayItemsList.ReorderMode = canReorder ? ListViewReorderMode.Enabled : ListViewReorderMode.Disabled;
+            _canUseInternalReorder = canReorder;
+            ApplyInternalReorderAvailability(canReorder && _isReorderArmed);
             ToolTipService.SetToolTip(
                 TrayItemsList,
                 canReorder ? null : "筛选或搜索时暂不支持拖拽排序");
@@ -1824,9 +1828,11 @@ namespace TrayDrop.Views
 
         private void OnTrayItemsDragStarting(object sender, DragItemsStartingEventArgs e)
         {
-            if (_isDraggingItemsOut || _sortMode != "Custom" || _filterMode != "All" || HasSearchQuery())
+            if (!_isReorderArmed || _isDraggingItemsOut || _sortMode != "Custom" ||
+                _filterMode != "All" || HasSearchQuery())
             {
                 e.Cancel = true;
+                DisarmInternalReorder();
                 return;
             }
 
@@ -1844,6 +1850,7 @@ namespace TrayDrop.Views
             CommitVisibleOrderToMaster();
             NormalizeCustomOrder();
             _isInternalReorderInProgress = false;
+            DisarmInternalReorder();
             _surfaceState = SurfaceState.Expanded;
             ApplyExpandedStateImmediately(applyBounds: false);
             InternalReorderEnded?.Invoke(this, EventArgs.Empty);
@@ -1888,6 +1895,7 @@ namespace TrayDrop.Views
 
                 args.Data.SetStorageItems(storageItems);
                 args.Data.RequestedOperation = DataPackageOperation.Copy;
+                args.AllowedOperations = DataPackageOperation.Copy;
                 _isDraggingItemsOut = true;
                 _surfaceState = SurfaceState.DraggingItemsOut;
                 ItemsDragOutStarted?.Invoke(this, EventArgs.Empty);
@@ -1944,6 +1952,71 @@ namespace TrayDrop.Views
 
             item.IsMissing = true;
             return null;
+        }
+
+        private async Task LoadThumbnailAsync(TrayItem item)
+        {
+            item.ThumbnailSource = null;
+            if (item.IsFolder || item.IsMissing || GetItemCategory(item) != "Image")
+            {
+                return;
+            }
+
+            try
+            {
+                var file = await StorageFile.GetFileFromPathAsync(item.SourcePath);
+                using var thumbnail = await file.GetThumbnailAsync(
+                    ThumbnailMode.SingleItem,
+                    96,
+                    ThumbnailOptions.UseCurrentScale);
+                if (thumbnail.Size == 0)
+                {
+                    return;
+                }
+
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(thumbnail);
+                item.ThumbnailSource = bitmap;
+            }
+            catch
+            {
+                // The stable file-type glyph remains visible when no thumbnail is available.
+            }
+        }
+
+        private void OnReorderHandlePointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_canUseInternalReorder || _isDraggingItemsOut || _isExternalDragActive ||
+                _isDockDragging || _isSettingsOpen)
+            {
+                return;
+            }
+
+            _isReorderArmed = true;
+            ApplyInternalReorderAvailability(enabled: true);
+        }
+
+        private void OnReorderHandlePointerReleased(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_isInternalReorderInProgress)
+            {
+                DisarmInternalReorder();
+            }
+        }
+
+        private void DisarmInternalReorder()
+        {
+            _isReorderArmed = false;
+            ApplyInternalReorderAvailability(enabled: false);
+        }
+
+        private void ApplyInternalReorderAvailability(bool enabled)
+        {
+            TrayItemsList.CanDragItems = enabled;
+            TrayItemsList.CanReorderItems = enabled;
+            TrayItemsList.ReorderMode = enabled
+                ? ListViewReorderMode.Enabled
+                : ListViewReorderMode.Disabled;
         }
 
         private void MonitorDragOutDistance()
