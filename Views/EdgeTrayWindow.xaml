@@ -305,16 +305,25 @@
                             VerticalAlignment="Center">
                             <Border
                                 x:Name="StateIconSurface"
-                                Width="72"
-                                Height="72"
-                                CornerRadius="24"
+                                Width="88"
+                                Height="88"
                                 HorizontalAlignment="Center"
-                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                <FontIcon
-                                    x:Name="StateIcon"
-                                    FontSize="34"
-                                    Glyph="&#xE8B7;"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                Background="Transparent">
+                                <Grid>
+                                    <Image
+                                        x:Name="StateLogoImage"
+                                        Width="88"
+                                        Height="88"
+                                        Source="ms-appx:///Assets/TrayDropLogo.png"
+                                        Stretch="Uniform"
+                                        AutomationProperties.Name="TrayDrop 暂寄" />
+                                    <FontIcon
+                                        x:Name="StateIcon"
+                                        FontSize="34"
+                                        Glyph="&#xE8B7;"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Visibility="Collapsed" />
+                                </Grid>
                             </Border>
 
                             <StackPanel Spacing="6">

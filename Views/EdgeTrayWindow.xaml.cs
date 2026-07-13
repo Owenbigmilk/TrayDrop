@@ -1462,6 +1462,8 @@ namespace TrayDrop.Views
             ItemsContainer.Visibility = Visibility.Collapsed;
             StateTitle.Text = "松开放入 TrayDrop";
             StateSubtitle.Text = "支持文件和文件夹";
+            StateLogoImage.Visibility = Visibility.Collapsed;
+            StateIcon.Visibility = Visibility.Visible;
             StateIcon.Glyph = "\uE898";
             DropStateTint.Opacity = 0.08;
             StateIconSurface.Opacity = 1;
@@ -1471,6 +1473,8 @@ namespace TrayDrop.Views
         {
             StateTitle.Text = "已暂存到 TrayDrop";
             StateSubtitle.Text = string.Empty;
+            StateLogoImage.Visibility = Visibility.Collapsed;
+            StateIcon.Visibility = Visibility.Visible;
             StateIcon.Glyph = "\uE73E";
             DropStateTint.Opacity = 0.06;
             StateIconSurface.Opacity = 0.92;
@@ -1511,7 +1515,8 @@ namespace TrayDrop.Views
             {
                 StateTitle.Text = "无内容";
                 StateSubtitle.Text = "将文件拖拽至此处以暂存至 TrayDrop";
-                StateIcon.Glyph = "\uE8B7";
+                StateLogoImage.Visibility = Visibility.Visible;
+                StateIcon.Visibility = Visibility.Collapsed;
                 return;
             }
 
@@ -1519,6 +1524,8 @@ namespace TrayDrop.Views
             {
                 StateTitle.Text = "未找到匹配内容";
                 StateSubtitle.Text = hasFilter ? "当前筛选和搜索没有交集" : "换个关键词试试";
+                StateLogoImage.Visibility = Visibility.Collapsed;
+                StateIcon.Visibility = Visibility.Visible;
                 StateIcon.Glyph = "\uE721";
                 return;
             }
@@ -1527,6 +1534,8 @@ namespace TrayDrop.Views
             {
                 StateTitle.Text = "当前筛选无内容";
                 StateSubtitle.Text = "清除筛选可查看全部文件";
+                StateLogoImage.Visibility = Visibility.Collapsed;
+                StateIcon.Visibility = Visibility.Visible;
                 StateIcon.Glyph = "\uE71C";
                 return;
             }
