@@ -38,11 +38,11 @@ namespace TrayDrop.Views
         private const int MinExpandedHeight = 360;
         private const int EdgeInset = 10;
         private const int ResizeBorderThickness = 8;
-        private const int DefaultCollapsedHandleLength = 96;
-        private const int DefaultCollapsedHandleThickness = 30;
-        private const int CollapsedHitPadding = 3;
-        private const int TopCollapsedHitPadding = 8;
-        private const double DefaultCollapsedHandleOpacity = 0.92;
+        private const int DefaultCollapsedHandleLength = 128;
+        private const int DefaultCollapsedHandleThickness = 56;
+        private const int CollapsedHitPadding = 0;
+        private const int TopCollapsedHitPadding = 0;
+        private const double DefaultCollapsedHandleOpacity = 0.96;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
         private const int DockSnapDurationMs = 200;
@@ -50,6 +50,8 @@ namespace TrayDrop.Views
         private const int DwmwaNcRenderingPolicy = 2;
         private const int DwmwaWindowCornerPreference = 33;
         private const int DwmwaBorderColor = 34;
+        private const int DwmwaCaptionColor = 35;
+        private const int DwmwaTextColor = 36;
         private const int DwmwcpDoNotRound = 1;
         private const int DwmwcpRound = 2;
         private const int DwmncrpEnabled = 2;
@@ -83,6 +85,7 @@ namespace TrayDrop.Views
         private const int SwpShowWindow = 0x0040;
         private const int SwpFrameChanged = 0x0020;
         private const long WsThickFrame = 0x00040000L;
+        private const long WsCaption = 0x00C00000L;
         private const long WsExToolWindow = 0x00000080L;
         private const long WsExAppWindow = 0x00040000L;
         private const long HwndTopmostValue = -1;
@@ -172,9 +175,6 @@ namespace TrayDrop.Views
             _expandedHeight = _settings.PanelHeight;
             TrayItemsList.ItemsSource = _visibleTrayItems;
 
-            ExtendsContentIntoTitleBar = true;
-            SetTitleBar(null);
-
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -251,14 +251,28 @@ namespace TrayDrop.Views
 
         private void ApplyTitleBarTheme()
         {
-            var fill = _isDarkTheme
-                ? ColorHelper.FromArgb(255, 26, 26, 26)
-                : ColorHelper.FromArgb(255, 247, 247, 247);
+            var fill = _isExpanded
+                ? GetExpandedSurfaceColor()
+                : GetCollapsedHandleColor();
+            var foreground = ColorHelper.FromArgb(255, 247, 247, 247);
             var transparent = Colors.Transparent;
             _appWindow.TitleBar.BackgroundColor = fill;
             _appWindow.TitleBar.InactiveBackgroundColor = fill;
             _appWindow.TitleBar.ButtonBackgroundColor = transparent;
             _appWindow.TitleBar.ButtonInactiveBackgroundColor = transparent;
+
+            var captionColor = ToColorRef(fill);
+            DwmSetWindowAttribute(
+                _windowHandle,
+                DwmwaCaptionColor,
+                ref captionColor,
+                Marshal.SizeOf<int>());
+            var textColor = ToColorRef(foreground);
+            DwmSetWindowAttribute(
+                _windowHandle,
+                DwmwaTextColor,
+                ref textColor,
+                Marshal.SizeOf<int>());
         }
 
         public void ShowSurface()
@@ -590,20 +604,38 @@ namespace TrayDrop.Views
 
         private CornerRadius GetCollapsedHandleCornerRadius()
         {
-            const double radius = 14;
+            const double radius = 24;
+            const double outerRadius = 4;
             return _settings.IndicatorSide switch
             {
-                "Left" => new CornerRadius(0, radius, radius, 0),
-                "Top" => new CornerRadius(0, 0, radius, radius),
-                _ => new CornerRadius(radius, 0, 0, radius)
+                "Left" => new CornerRadius(outerRadius, radius, radius, outerRadius),
+                "Top" => new CornerRadius(outerRadius, outerRadius, radius, radius),
+                _ => new CornerRadius(radius, outerRadius, outerRadius, radius)
             };
+        }
+
+        private Windows.UI.Color GetExpandedSurfaceColor()
+        {
+            return _isDarkTheme
+                ? ColorHelper.FromArgb(255, 36, 36, 36)
+                : ColorHelper.FromArgb(255, 247, 247, 247);
+        }
+
+        private Windows.UI.Color GetCollapsedHandleColor()
+        {
+            return _isDarkTheme
+                ? ColorHelper.FromArgb(255, 52, 52, 52)
+                : ColorHelper.FromArgb(255, 133, 133, 133);
         }
 
         private Brush GetSurfaceFillBrush()
         {
-            return new SolidColorBrush(_isDarkTheme
-                ? ColorHelper.FromArgb(255, 26, 26, 26)
-                : ColorHelper.FromArgb(255, 247, 247, 247));
+            return new SolidColorBrush(GetExpandedSurfaceColor());
+        }
+
+        private static int ToColorRef(Windows.UI.Color color)
+        {
+            return color.R | (color.G << 8) | (color.B << 16);
         }
 
         private void ApplyHandleVisualSettings()
@@ -627,6 +659,12 @@ namespace TrayDrop.Views
                 ? VerticalAlignment.Top
                 : VerticalAlignment.Center;
             CollapsedHandlePill.Margin = new Thickness(0);
+            CollapsedHandleIcon.Glyph = _settings.IndicatorSide switch
+            {
+                "Left" => "\uE76C",
+                "Top" => "\uE70D",
+                _ => "\uE76B"
+            };
         }
 
         private void ApplyCollapsedStateImmediately()
@@ -776,8 +814,10 @@ namespace TrayDrop.Views
         {
             var style = GetWindowLongPtr(_windowHandle, GwlStyle).ToInt64();
             var updatedStyle = expanded ? style | WsThickFrame : style & ~WsThickFrame;
+            updatedStyle &= ~WsCaption;
             if (updatedStyle == style)
             {
+                ApplyTitleBarTheme();
                 return;
             }
 
@@ -790,6 +830,7 @@ namespace TrayDrop.Views
                 0,
                 0,
                 SwpNoMove | SwpNoSize | SwpNoActivate | SwpFrameChanged);
+            ApplyTitleBarTheme();
         }
 
         private void ApplyTransparentClientArea(bool transparent)
