@@ -138,9 +138,11 @@ namespace TrayDrop.Views
         private int _morphVersion;
         private int _boundsAnimationVersion;
         private EventHandler<object>? _boundsAnimationHandler;
+        private EventHandler<object>? _morphRegionAnimationHandler;
         private bool _collapseAfterExpand;
         private bool _expandAfterCollapse;
         private RectInt32 _morphCollapsedBounds;
+        private RectInt32 _morphExpandedBounds;
         private SurfaceState _surfaceState = SurfaceState.Collapsed;
         private string _sortMode = "Custom";
         private string _filterMode = "All";
@@ -172,6 +174,7 @@ namespace TrayDrop.Views
             _traySurfaceVisual = ElementCompositionPreview.GetElementVisual(TraySurface);
             _trayContentVisual = ElementCompositionPreview.GetElementVisual(TrayContentRoot);
             _collapsedHandleVisual = ElementCompositionPreview.GetElementVisual(CollapsedHandlePill);
+            ElementCompositionPreview.SetIsTranslationEnabled(TraySurface, true);
             _settingsService = settingsService;
             _settings = _settingsService.Current.Clone();
             _expandedWidth = _settings.PanelWidth;
@@ -247,7 +250,7 @@ namespace TrayDrop.Views
             _isDarkTheme = background.R < 128 && background.G < 128 && background.B < 128;
             SurfaceRoot.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
             SurfaceRoot.Background = _surfaceState is SurfaceState.Expanding or SurfaceState.Collapsing
-                ? new SolidColorBrush(Colors.Transparent)
+                ? GetSurfaceFillBrush()
                 : _isExpanded
                     ? GetSurfaceFillBrush()
                     : new SolidColorBrush(GetCollapsedHandleColor());
@@ -421,18 +424,19 @@ namespace TrayDrop.Views
                 _appWindow.Position.Y,
                 _appWindow.Size.Width,
                 _appWindow.Size.Height);
-            var expandedBounds = CalculateExpandedWindowBounds(
+            _morphExpandedBounds = CalculateExpandedWindowBounds(
                 _settings.IndicatorSide,
                 _settings.IndicatorOffset);
-            var startScale = GetMorphScale(_morphCollapsedBounds, expandedBounds);
-            var startOffset = GetMorphOffset(_morphCollapsedBounds, expandedBounds);
+            var startScale = GetMorphScale(_morphCollapsedBounds, _morphExpandedBounds);
+            var startTranslation = GetMorphTranslation(_morphCollapsedBounds, _morphExpandedBounds);
 
-            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
+            SurfaceRoot.Background = GetSurfaceFillBrush();
             _isExpanded = true;
+            ApplyMorphWindowRegion(GetCollapsedMorphLocalBounds(), CollapsedHandleCornerRadius);
             ApplyWindowChromeForMorph();
-            _appWindow.MoveAndResize(expandedBounds);
+            _appWindow.MoveAndResize(_morphExpandedBounds);
             ResetExpandedContentVisualState();
-            ConfigureCollapsedHandleForMorph(_morphCollapsedBounds, expandedBounds);
+            ConfigureCollapsedHandleForMorph(_morphCollapsedBounds, _morphExpandedBounds);
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
             CollapsedHandleRoot.Visibility = Visibility.Visible;
@@ -441,7 +445,7 @@ namespace TrayDrop.Views
 
             _traySurfaceVisual.CenterPoint = Vector3.Zero;
             _traySurfaceVisual.Scale = startScale;
-            _traySurfaceVisual.Offset = startOffset;
+            TraySurface.Translation = startTranslation;
             _traySurfaceVisual.Opacity = 1;
             _trayContentVisual.Opacity = 0;
             _collapsedHandleVisual.Opacity = 1;
@@ -461,7 +465,7 @@ namespace TrayDrop.Views
             _expandAfterCollapse = false;
             _collapseAfterExpand = false;
             _isExpanded = true;
-            var expandedBounds = new RectInt32(
+            _morphExpandedBounds = new RectInt32(
                 _appWindow.Position.X,
                 _appWindow.Position.Y,
                 _appWindow.Size.Width,
@@ -469,13 +473,14 @@ namespace TrayDrop.Views
             _morphCollapsedBounds = CalculateCollapsedWindowBounds(
                 _settings.IndicatorSide,
                 _settings.IndicatorOffset);
-            var targetScale = GetMorphScale(_morphCollapsedBounds, expandedBounds);
-            var targetOffset = GetMorphOffset(_morphCollapsedBounds, expandedBounds);
+            var targetScale = GetMorphScale(_morphCollapsedBounds, _morphExpandedBounds);
+            var targetTranslation = GetMorphTranslation(_morphCollapsedBounds, _morphExpandedBounds);
 
-            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
+            SurfaceRoot.Background = GetSurfaceFillBrush();
+            ApplyMorphWindowRegion(GetExpandedMorphLocalBounds(), TraySurface.CornerRadius.TopLeft);
             ApplyWindowChromeForMorph();
             ResetExpandedContentVisualState();
-            ConfigureCollapsedHandleForMorph(_morphCollapsedBounds, expandedBounds);
+            ConfigureCollapsedHandleForMorph(_morphCollapsedBounds, _morphExpandedBounds);
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
             CollapsedHandleRoot.Visibility = Visibility.Visible;
@@ -483,12 +488,12 @@ namespace TrayDrop.Views
             CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
             _traySurfaceVisual.CenterPoint = Vector3.Zero;
             _traySurfaceVisual.Scale = Vector3.One;
-            _traySurfaceVisual.Offset = Vector3.Zero;
+            TraySurface.Translation = Vector3.Zero;
             _trayContentVisual.Opacity = 1;
             _collapsedHandleVisual.Opacity = 0;
             StartPanelMorphAnimation(
                 targetScale,
-                targetOffset,
+                targetTranslation,
                 expanding: false,
                 CollapseDurationMs,
                 FinishCollapseAnimation);
@@ -499,7 +504,7 @@ namespace TrayDrop.Views
             // Match the base values to the animated endpoint before stopping the
             // animations, so Composition cannot reveal the start transform again.
             _traySurfaceVisual.Scale = Vector3.One;
-            _traySurfaceVisual.Offset = Vector3.Zero;
+            TraySurface.Translation = Vector3.Zero;
             _traySurfaceVisual.Opacity = 1;
             _trayContentVisual.Opacity = 1;
             _collapsedHandleVisual.Opacity = 0;
@@ -548,7 +553,7 @@ namespace TrayDrop.Views
 
         private void StartPanelMorphAnimation(
             Vector3 targetScale,
-            Vector3 targetOffset,
+            Vector3 targetTranslation,
             bool expanding,
             int durationMilliseconds,
             Action completed)
@@ -561,9 +566,9 @@ namespace TrayDrop.Views
             var scaleAnimation = compositor.CreateVector3KeyFrameAnimation();
             scaleAnimation.InsertKeyFrame(1, targetScale, easing);
             scaleAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
-            var offsetAnimation = compositor.CreateVector3KeyFrameAnimation();
-            offsetAnimation.InsertKeyFrame(1, targetOffset, easing);
-            offsetAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
+            var translationAnimation = compositor.CreateVector3KeyFrameAnimation();
+            translationAnimation.InsertKeyFrame(1, targetTranslation, easing);
+            translationAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var contentOpacityAnimation = compositor.CreateScalarKeyFrameAnimation();
             var handleOpacityAnimation = compositor.CreateScalarKeyFrameAnimation();
             if (expanding)
@@ -588,12 +593,13 @@ namespace TrayDrop.Views
             handleOpacityAnimation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Scale), scaleAnimation);
-            _traySurfaceVisual.StartAnimation(nameof(_traySurfaceVisual.Offset), offsetAnimation);
+            _traySurfaceVisual.Properties.StartAnimation("Translation", translationAnimation);
             _trayContentVisual.StartAnimation(nameof(_trayContentVisual.Opacity), contentOpacityAnimation);
             _collapsedHandleVisual.StartAnimation(
                 nameof(_collapsedHandleVisual.Opacity),
                 handleOpacityAnimation);
             batch.End();
+            StartMorphWindowRegionAnimation(version, expanding, durationMilliseconds);
             batch.Completed += (_, _) =>
             {
                 if (version == _morphVersion)
@@ -607,10 +613,11 @@ namespace TrayDrop.Views
         {
             _morphVersion++;
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
-            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Offset));
+            _traySurfaceVisual.Properties.StopAnimation("Translation");
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
             _trayContentVisual.StopAnimation(nameof(_trayContentVisual.Opacity));
             _collapsedHandleVisual.StopAnimation(nameof(_collapsedHandleVisual.Opacity));
+            CancelMorphWindowRegionAnimation();
         }
 
         private Vector3 GetMorphScale(RectInt32 collapsedBounds, RectInt32 expandedBounds)
@@ -621,12 +628,26 @@ namespace TrayDrop.Views
                 1);
         }
 
-        private Vector3 GetMorphOffset(RectInt32 collapsedBounds, RectInt32 expandedBounds)
+        private Vector3 GetMorphTranslation(RectInt32 collapsedBounds, RectInt32 expandedBounds)
         {
             return new Vector3(
                 ToEffectiveOffset(collapsedBounds.X - expandedBounds.X),
                 ToEffectiveOffset(collapsedBounds.Y - expandedBounds.Y),
                 0);
+        }
+
+        private RectInt32 GetCollapsedMorphLocalBounds()
+        {
+            return new RectInt32(
+                _morphCollapsedBounds.X - _morphExpandedBounds.X,
+                _morphCollapsedBounds.Y - _morphExpandedBounds.Y,
+                _morphCollapsedBounds.Width,
+                _morphCollapsedBounds.Height);
+        }
+
+        private RectInt32 GetExpandedMorphLocalBounds()
+        {
+            return new RectInt32(0, 0, _morphExpandedBounds.Width, _morphExpandedBounds.Height);
         }
 
         private void ConfigureCollapsedHandleForMorph(
@@ -857,12 +878,12 @@ namespace TrayDrop.Views
         private void ResetExpandedContentVisualState()
         {
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Scale));
-            _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Offset));
+            _traySurfaceVisual.Properties.StopAnimation("Translation");
             _traySurfaceVisual.StopAnimation(nameof(_traySurfaceVisual.Opacity));
             _trayContentVisual.StopAnimation(nameof(_trayContentVisual.Opacity));
             _collapsedHandleVisual.StopAnimation(nameof(_collapsedHandleVisual.Opacity));
             _traySurfaceVisual.Scale = Vector3.One;
-            _traySurfaceVisual.Offset = Vector3.Zero;
+            TraySurface.Translation = Vector3.Zero;
             _traySurfaceVisual.Opacity = 1;
             _trayContentVisual.Opacity = 1;
             _collapsedHandleVisual.Scale = Vector3.One;
@@ -957,7 +978,6 @@ namespace TrayDrop.Views
 
         private void ApplyWindowChromeForMorph()
         {
-            SetWindowRgn(_windowHandle, 0, true);
             if (_appWindow.Presenter is OverlappedPresenter presenter)
             {
                 presenter.SetBorderAndTitleBar(false, false);
@@ -984,6 +1004,114 @@ namespace TrayDrop.Views
                 DwmwaBorderColor,
                 ref borderColor,
                 Marshal.SizeOf<int>());
+        }
+
+        private void StartMorphWindowRegionAnimation(
+            int version,
+            bool expanding,
+            int durationMilliseconds)
+        {
+            CancelMorphWindowRegionAnimation();
+            var collapsed = GetCollapsedMorphLocalBounds();
+            var expanded = GetExpandedMorphLocalBounds();
+            var startBounds = expanding ? collapsed : expanded;
+            var targetBounds = expanding ? expanded : collapsed;
+            var startRadius = expanding
+                ? (double)CollapsedHandleCornerRadius
+                : TraySurface.CornerRadius.TopLeft;
+            var targetRadius = expanding
+                ? TraySurface.CornerRadius.TopLeft
+                : (double)CollapsedHandleCornerRadius;
+            var startedAt = DateTimeOffset.UtcNow;
+            EventHandler<object>? handler = null;
+            handler = (_, _) =>
+            {
+                if (version != _morphVersion)
+                {
+                    return;
+                }
+
+                var elapsed = (DateTimeOffset.UtcNow - startedAt).TotalMilliseconds;
+                var progress = Math.Clamp(elapsed / Math.Max(1, durationMilliseconds), 0, 1);
+                var eased = MaterialEase(progress);
+                ApplyMorphWindowRegion(
+                    BlendBounds(startBounds, targetBounds, eased),
+                    Lerp(startRadius, targetRadius, eased));
+
+                if (progress < 1)
+                {
+                    return;
+                }
+
+                CompositionTarget.Rendering -= handler;
+                if (ReferenceEquals(_morphRegionAnimationHandler, handler))
+                {
+                    _morphRegionAnimationHandler = null;
+                }
+            };
+            _morphRegionAnimationHandler = handler;
+            CompositionTarget.Rendering += handler;
+        }
+
+        private void CancelMorphWindowRegionAnimation()
+        {
+            if (_morphRegionAnimationHandler is null)
+            {
+                return;
+            }
+
+            CompositionTarget.Rendering -= _morphRegionAnimationHandler;
+            _morphRegionAnimationHandler = null;
+        }
+
+        private void ApplyMorphWindowRegion(RectInt32 bounds, double cornerRadius)
+        {
+            var cornerDiameter = Math.Max(1, 2 * ToPhysicalPixels(cornerRadius));
+            var region = CreateRoundRectRgn(
+                bounds.X,
+                bounds.Y,
+                bounds.X + Math.Max(1, bounds.Width) + 1,
+                bounds.Y + Math.Max(1, bounds.Height) + 1,
+                cornerDiameter,
+                cornerDiameter);
+            if (region == 0)
+            {
+                return;
+            }
+
+            if (SetWindowRgn(_windowHandle, region, true) == 0)
+            {
+                DeleteObject(region);
+            }
+        }
+
+        private static double MaterialEase(double progress)
+        {
+            // Match cubic-bezier(0.4, 0, 0.2, 1) used by the Composition animation.
+            var low = 0.0;
+            var high = 1.0;
+            for (var iteration = 0; iteration < 12; iteration++)
+            {
+                var middle = (low + high) / 2;
+                if (CubicBezierCoordinate(middle, 0.4, 0.2) < progress)
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return CubicBezierCoordinate((low + high) / 2, 0, 1);
+        }
+
+        private static double CubicBezierCoordinate(double progress, double first, double second)
+        {
+            var inverse = 1 - progress;
+            return (3 * inverse * inverse * progress * first) +
+                   (3 * inverse * progress * progress * second) +
+                   (progress * progress * progress);
         }
 
         private void ApplyCollapsedWindowRegion()
