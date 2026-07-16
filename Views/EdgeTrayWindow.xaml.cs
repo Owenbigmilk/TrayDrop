@@ -23,6 +23,7 @@ using Windows.Graphics;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.System;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 using TrayDrop.Models;
 using TrayDrop.Services;
@@ -38,9 +39,10 @@ namespace TrayDrop.Views
         private const int EdgeInset = 10;
         private const int ResizeBorderThickness = 8;
         private const int DefaultCollapsedHandleLength = 96;
+        private const int DefaultCollapsedHandleThickness = 30;
         private const int CollapsedHitPadding = 3;
         private const int TopCollapsedHitPadding = 8;
-        private const double DefaultCollapsedHandleOpacity = 0.78;
+        private const double DefaultCollapsedHandleOpacity = 0.92;
         private const int ExpandDurationMs = 220;
         private const int CollapseDurationMs = 180;
         private const int DockSnapDurationMs = 200;
@@ -101,6 +103,8 @@ namespace TrayDrop.Views
         private readonly Visual _traySurfaceVisual;
         private readonly Visual _trayContentVisual;
         private readonly Visual _collapsedHandleVisual;
+        private readonly UISettings _uiSettings = new();
+        private bool _isDarkTheme;
         private bool _isExpanded;
         private bool _hasAppliedPostActivationBounds;
         private bool _isExternalDragActive;
@@ -175,6 +179,8 @@ namespace TrayDrop.Views
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
             WindowIconService.Apply(_appWindow);
+            ApplySystemTheme();
+            _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
 
             ConfigurePresenter();
             ApplyWindowChromeForState(expanded: false);
@@ -187,6 +193,7 @@ namespace TrayDrop.Views
             Closed += (_, _) =>
             {
                 CancelBoundsAnimation();
+                _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
                 _settingsService.SettingsChanged -= OnSettingsChanged;
                 RemoveWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId);
             };
@@ -224,6 +231,34 @@ namespace TrayDrop.Views
                 Interval = TimeSpan.FromMilliseconds(100)
             };
             _dragOutDistanceTimer.Tick += (_, _) => MonitorDragOutDistance();
+        }
+
+        private void OnSystemColorValuesChanged(UISettings sender, object args)
+        {
+            DispatcherQueue.TryEnqueue(ApplySystemTheme);
+        }
+
+        private void ApplySystemTheme()
+        {
+            var background = _uiSettings.GetColorValue(UIColorType.Background);
+            _isDarkTheme = background.R < 128 && background.G < 128 && background.B < 128;
+            SurfaceRoot.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+            SurfaceRoot.Background = _isExpanded
+                ? GetSurfaceFillBrush()
+                : new SolidColorBrush(Colors.Transparent);
+            ApplyTitleBarTheme();
+        }
+
+        private void ApplyTitleBarTheme()
+        {
+            var fill = _isDarkTheme
+                ? ColorHelper.FromArgb(255, 26, 26, 26)
+                : ColorHelper.FromArgb(255, 247, 247, 247);
+            var transparent = Colors.Transparent;
+            _appWindow.TitleBar.BackgroundColor = fill;
+            _appWindow.TitleBar.InactiveBackgroundColor = fill;
+            _appWindow.TitleBar.ButtonBackgroundColor = transparent;
+            _appWindow.TitleBar.ButtonInactiveBackgroundColor = transparent;
         }
 
         public void ShowSurface()
@@ -538,7 +573,9 @@ namespace TrayDrop.Views
 
         private int GetCollapsedVisibleThickness()
         {
-            return (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 2, 36));
+            return Math.Max(
+                DefaultCollapsedHandleThickness,
+                (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 2, 36)));
         }
 
         private static int GetCollapsedPillLength()
@@ -549,6 +586,24 @@ namespace TrayDrop.Views
         private int GetCollapsedPillThickness()
         {
             return GetCollapsedVisibleThickness();
+        }
+
+        private CornerRadius GetCollapsedHandleCornerRadius()
+        {
+            const double radius = 14;
+            return _settings.IndicatorSide switch
+            {
+                "Left" => new CornerRadius(0, radius, radius, 0),
+                "Top" => new CornerRadius(0, 0, radius, radius),
+                _ => new CornerRadius(radius, 0, 0, radius)
+            };
+        }
+
+        private Brush GetSurfaceFillBrush()
+        {
+            return new SolidColorBrush(_isDarkTheme
+                ? ColorHelper.FromArgb(255, 26, 26, 26)
+                : ColorHelper.FromArgb(255, 247, 247, 247));
         }
 
         private void ApplyHandleVisualSettings()
@@ -599,7 +654,7 @@ namespace TrayDrop.Views
             CollapsedHandleRoot.Visibility = Visibility.Visible;
             CollapsedHandleRoot.Opacity = 1;
             CollapsedHandlePill.Visibility = Visibility.Visible;
-            CollapsedHandlePill.CornerRadius = new CornerRadius(Math.Max(2, GetCollapsedPillThickness() / 2.0));
+            CollapsedHandlePill.CornerRadius = GetCollapsedHandleCornerRadius();
             CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
 
             _appWindow.MoveAndResize(CalculateCollapsedWindowBounds(
@@ -619,6 +674,7 @@ namespace TrayDrop.Views
                 _appWindow.MoveAndResize(GetExpandedBounds());
             }
             ResetExpandedContentVisualState();
+            SurfaceRoot.Background = GetSurfaceFillBrush();
             SurfaceRoot.Opacity = 1;
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
