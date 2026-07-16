@@ -59,7 +59,8 @@
 
         <Grid
             x:Name="CollapsedHandleRoot"
-            Background="#00000000">
+            Background="#00000000"
+            Canvas.ZIndex="10">
             <Border
                 x:Name="CollapsedHandlePill"
                 CornerRadius="14"
