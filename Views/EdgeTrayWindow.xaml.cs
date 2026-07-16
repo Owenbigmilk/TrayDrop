@@ -39,7 +39,8 @@ namespace TrayDrop.Views
         private const int EdgeInset = 10;
         private const int ResizeBorderThickness = 8;
         private const int DefaultCollapsedHandleLength = 128;
-        private const int DefaultCollapsedHandleThickness = 56;
+        private const int DefaultCollapsedHandleThickness = 24;
+        private const int CollapsedHandleCornerRadius = 12;
         private const int CollapsedHitPadding = 0;
         private const int TopCollapsedHitPadding = 0;
         private const double DefaultCollapsedHandleOpacity = 0.96;
@@ -54,6 +55,7 @@ namespace TrayDrop.Views
         private const int DwmwaTextColor = 36;
         private const int DwmwcpDoNotRound = 1;
         private const int DwmwcpRound = 2;
+        private const int DwmncrpDisabled = 1;
         private const int DwmncrpEnabled = 2;
         private const uint DwmBbEnable = 0x00000001;
         private const uint DwmBbBlurRegion = 0x00000002;
@@ -245,7 +247,7 @@ namespace TrayDrop.Views
             SurfaceRoot.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
             SurfaceRoot.Background = _isExpanded
                 ? GetSurfaceFillBrush()
-                : new SolidColorBrush(Colors.Transparent);
+                : new SolidColorBrush(GetCollapsedHandleColor());
             ApplyTitleBarTheme();
         }
 
@@ -604,14 +606,7 @@ namespace TrayDrop.Views
 
         private CornerRadius GetCollapsedHandleCornerRadius()
         {
-            const double radius = 24;
-            const double outerRadius = 4;
-            return _settings.IndicatorSide switch
-            {
-                "Left" => new CornerRadius(outerRadius, radius, radius, outerRadius),
-                "Top" => new CornerRadius(outerRadius, outerRadius, radius, radius),
-                _ => new CornerRadius(radius, outerRadius, outerRadius, radius)
-            };
+            return new CornerRadius(CollapsedHandleCornerRadius);
         }
 
         private Windows.UI.Color GetExpandedSurfaceColor()
@@ -626,6 +621,13 @@ namespace TrayDrop.Views
             return _isDarkTheme
                 ? ColorHelper.FromArgb(255, 52, 52, 52)
                 : ColorHelper.FromArgb(255, 133, 133, 133);
+        }
+
+        private Windows.UI.Color GetCollapsedHandleStrokeColor()
+        {
+            return _isDarkTheme
+                ? ColorHelper.FromArgb(255, 70, 70, 70)
+                : ColorHelper.FromArgb(255, 149, 149, 149);
         }
 
         private Brush GetSurfaceFillBrush()
@@ -649,6 +651,10 @@ namespace TrayDrop.Views
             CollapsedHandlePill.Height = _settings.IndicatorSide == "Top"
                 ? GetCollapsedPillThickness()
                 : GetCollapsedPillLength();
+            CollapsedHandlePill.Background = new SolidColorBrush(GetCollapsedHandleColor());
+            CollapsedHandlePill.BorderBrush = new SolidColorBrush(GetCollapsedHandleStrokeColor());
+            CollapsedHandleIcon.Foreground = new SolidColorBrush(
+                ColorHelper.FromArgb(255, 247, 247, 247));
             CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
             CollapsedHandlePill.HorizontalAlignment = _settings.IndicatorSide == "Left"
                 ? HorizontalAlignment.Left
@@ -682,7 +688,7 @@ namespace TrayDrop.Views
             ApplyHandleVisualSettings();
             ResetExpandedContentVisualState();
 
-            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
+            SurfaceRoot.Background = new SolidColorBrush(GetCollapsedHandleColor());
             SurfaceRoot.Opacity = 1;
             TraySurface.Opacity = 0;
             TraySurface.Visibility = Visibility.Collapsed;
@@ -698,6 +704,7 @@ namespace TrayDrop.Views
             _appWindow.MoveAndResize(CalculateCollapsedWindowBounds(
                 _settings.IndicatorSide,
                 _settings.IndicatorOffset));
+            ApplyCollapsedWindowRegion();
             ShowNormalState();
         }
 
@@ -782,15 +789,26 @@ namespace TrayDrop.Views
                 presenter.SetBorderAndTitleBar(false, false);
                 presenter.IsMaximizable = false;
                 presenter.IsMinimizable = false;
-                presenter.IsResizable = true;
+                presenter.IsResizable = false;
             }
         }
 
         private void ApplyWindowChromeForState(bool expanded)
         {
+            if (expanded)
+            {
+                SetWindowRgn(_windowHandle, 0, true);
+            }
+
+            if (_appWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.SetBorderAndTitleBar(false, false);
+                presenter.IsResizable = expanded;
+            }
+
             ApplyResizableFrameStyle(expanded);
-            ApplyTransparentClientArea(!expanded);
-            var nonClientRenderingPolicy = DwmncrpEnabled;
+            ApplyTransparentClientArea(transparent: false);
+            var nonClientRenderingPolicy = expanded ? DwmncrpEnabled : DwmncrpDisabled;
             DwmSetWindowAttribute(
                 _windowHandle,
                 DwmwaNcRenderingPolicy,
@@ -808,6 +826,29 @@ namespace TrayDrop.Views
                 DwmwaBorderColor,
                 ref borderColor,
                 Marshal.SizeOf<int>());
+        }
+
+        private void ApplyCollapsedWindowRegion()
+        {
+            var width = Math.Max(1, _appWindow.Size.Width);
+            var height = Math.Max(1, _appWindow.Size.Height);
+            var cornerDiameter = Math.Max(1, 2 * ToPhysicalPixels(CollapsedHandleCornerRadius));
+            var region = CreateRoundRectRgn(
+                0,
+                0,
+                width + 1,
+                height + 1,
+                cornerDiameter,
+                cornerDiameter);
+            if (region == 0)
+            {
+                return;
+            }
+
+            if (SetWindowRgn(_windowHandle, region, true) == 0)
+            {
+                DeleteObject(region);
+            }
         }
 
         private void ApplyResizableFrameStyle(bool expanded)
@@ -2837,6 +2878,9 @@ namespace TrayDrop.Views
             uint uFlags);
 
         [DllImport("user32.dll", SetLastError = true)]
+        private static extern int SetWindowRgn(nint hWnd, nint hRgn, bool redraw);
+
+        [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetWindowRect(nint hWnd, out Rect lpRect);
 
         [DllImport("user32.dll", SetLastError = true)]
@@ -2862,6 +2906,15 @@ namespace TrayDrop.Views
 
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+
+        [DllImport("gdi32.dll", SetLastError = true)]
+        private static extern nint CreateRoundRectRgn(
+            int left,
+            int top,
+            int right,
+            int bottom,
+            int widthEllipse,
+            int heightEllipse);
 
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern bool DeleteObject(nint objectHandle);

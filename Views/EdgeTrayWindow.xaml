@@ -70,7 +70,7 @@
                 <FontIcon
                     x:Name="CollapsedHandleIcon"
                     FontFamily="Segoe Fluent Icons"
-                    FontSize="30"
+                    FontSize="20"
                     Foreground="{ThemeResource CollapsedHandleGlyphBrush}"
                     Glyph="&#xE76B;" />
             </Border>
