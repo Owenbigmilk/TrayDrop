@@ -15,6 +15,11 @@
   </PropertyGroup>
   <ItemGroup>
     <None Remove="Assets\FileTray.ico" />
+    <!-- Legacy assets kept in the repository for history, but excluded from MSIX. -->
+    <None Remove="Assets\LockScreenLogo.scale-200.png" />
+    <None Remove="Assets\StoreLogo.backup.png" />
+    <Content Remove="Assets\LockScreenLogo.scale-200.png" />
+    <Content Remove="Assets\StoreLogo.backup.png" />
     <Content Update="Assets\FileTray.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -22,7 +27,6 @@
 
   <ItemGroup>
     <Content Include="Assets\SplashScreen.scale-200.png" />
-    <Content Include="Assets\LockScreenLogo.scale-200.png" />
     <Content Include="Assets\Square150x150Logo.scale-200.png" />
     <Content Include="Assets\Square44x44Logo.scale-200.png" />
     <Content Include="Assets\Square44x44Logo.targetsize-24_altform-unplated.png" />
@@ -64,7 +68,8 @@
   <!-- Publish Properties -->
   <PropertyGroup>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Debug'">False</PublishReadyToRun>
-    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
+    <!-- Keep the MSIX lean; JIT compilation preserves the same runtime behavior. -->
+    <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">False</PublishReadyToRun>
     <!-- Reflection-based JSON persistence must remain intact in Store builds. -->
     <PublishTrimmed>False</PublishTrimmed>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
