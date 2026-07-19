@@ -91,11 +91,6 @@
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Spacing="6">
-                            <TextBlock Text="浮标厚度" />
-                            <Slider x:Name="ThicknessSlider" Minimum="0" Maximum="100" Value="50" StepFrequency="1" ValueChanged="OnSettingChanged" />
-                            <TextBlock Text="中间位置为默认厚度；向左更薄，向右更厚" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                        <StackPanel Spacing="6">
                             <TextBlock Text="位置偏移" />
                             <Slider x:Name="OffsetSlider" Minimum="0" Maximum="1" StepFrequency="0.01" ValueChanged="OnSettingChanged" />
                         </StackPanel>
