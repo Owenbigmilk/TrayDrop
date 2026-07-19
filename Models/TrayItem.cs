@@ -70,6 +70,10 @@ namespace TrayDrop.Models
 
         public string MissingStatusText => IsMissing ? "源文件已移动或删除" : string.Empty;
 
+        public bool IsGroupHeader => false;
+
+        public bool IsItemRow => true;
+
         public double SourceOpacity => IsMissing ? 0.52 : 1.0;
 
         public double SelectionOverlayOpacity => IsSelected ? 0.10 : 0.0;

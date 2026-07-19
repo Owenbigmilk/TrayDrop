@@ -17,6 +17,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Numerics;
 using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
@@ -65,6 +66,9 @@ namespace TrayDrop.Views
         private const uint SpiGetWorkArea = 0x0030;
         private const int DockTargetThreshold = 72;
         private const int DragOutCollapseDistance = 150;
+        private const uint ShgfiIcon = 0x000000100;
+        private const uint ShgfiSmallIcon = 0x000000001;
+        private const uint ShgfiUseFileAttributes = 0x000000010;
 
         private const int GwlStyle = -16;
         private const int GwlExStyle = -20;
@@ -114,6 +118,8 @@ namespace TrayDrop.Views
         private readonly TrayItemPersistenceService _itemPersistenceService = new();
         private readonly ObservableCollection<TrayItem> _trayItems = new();
         private readonly ObservableCollection<TrayItem> _visibleTrayItems = new();
+        private readonly ObservableCollection<object> _visibleTrayRows = new();
+        private readonly HashSet<string> _collapsedTypeGroups = new(StringComparer.Ordinal);
         private readonly nint _windowHandle;
         private readonly DispatcherTimer _dragLeaveTimer;
         private readonly DispatcherTimer _dropConfirmationTimer;
@@ -200,7 +206,7 @@ namespace TrayDrop.Views
             _settings = _settingsService.Current.Clone();
             _expandedWidth = _settings.PanelWidth;
             _expandedHeight = _settings.PanelHeight;
-            TrayItemsList.ItemsSource = _visibleTrayItems;
+            TrayItemsList.ItemsSource = _visibleTrayRows;
 
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
@@ -357,6 +363,7 @@ namespace TrayDrop.Views
             var restoredItems = await _itemPersistenceService.LoadAsync();
             foreach (var item in restoredItems)
             {
+                item.ItemTypeText = GetTypeGroupDisplayName(GetItemCategory(item));
                 item.PropertyChanged += OnTrayItemPropertyChanged;
                 _trayItems.Add(item);
                 _ = LoadThumbnailAsync(item);
@@ -1891,7 +1898,7 @@ namespace TrayDrop.Views
                     DisplayName = storageItem.Name,
                     SourcePath = sourcePath,
                     IsFolder = isFolder,
-                    ItemTypeText = isFolder ? "文件夹" : "文件",
+                    ItemTypeText = GetTypeGroupDisplayName(GetFileCategory(sourcePath, isFolder)),
                     IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
                     AddedAt = DateTimeOffset.Now,
                     CustomOrderIndex = _trayItems.Count,
@@ -1914,12 +1921,17 @@ namespace TrayDrop.Views
 
         private static string GetFileGlyph(string path)
         {
-            var extension = Path.GetExtension(path).ToLowerInvariant();
-            return extension switch
+            return GetFileCategory(path, isFolder: false) switch
             {
-                ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" => "\uEB9F",
-                ".mp3" or ".wav" or ".flac" or ".aac" or ".m4a" => "\uEC4F",
-                ".pdf" => "\uE8A5",
+                "Image" => "\uEB9F",
+                "Audio" => "\uEC4F",
+                "Video" => "\uE714",
+                "Archive" => "\uF012",
+                "DiskImage" => "\uE958",
+                "Application" or "MobileApp" => "\uE8FC",
+                "Code" => "\uE943",
+                "Database" => "\uE74C",
+                "Font" => "\uE8D2",
                 _ => "\uE8A5"
             };
         }
@@ -2465,10 +2477,17 @@ namespace TrayDrop.Views
         private async Task LoadThumbnailAsync(TrayItem item)
         {
             item.ThumbnailSource = null;
-            if (item.IsFolder || item.IsMissing || GetItemCategory(item) != "Image")
+            var iconBytes = await Task.Run(() => GetSystemFileIconPng(item.SourcePath, item.IsFolder));
+            if (iconBytes is { Length: > 0 })
             {
+                var icon = new BitmapImage();
+                using var iconStream = new MemoryStream(iconBytes);
+                await icon.SetSourceAsync(iconStream.AsRandomAccessStream());
+                item.ThumbnailSource = icon;
                 return;
             }
+
+            if (item.IsFolder || item.IsMissing || GetItemCategory(item) != "Image") return;
 
             try
             {
@@ -2489,6 +2508,38 @@ namespace TrayDrop.Views
             catch
             {
                 // The stable file-type glyph remains visible when no thumbnail is available.
+            }
+        }
+
+        private static byte[]? GetSystemFileIconPng(string path, bool isFolder)
+        {
+            var iconPath = path;
+            var attributes = isFolder ? 0x00000010u : 0x00000080u;
+            var flags = ShgfiIcon | ShgfiSmallIcon;
+            if (!File.Exists(path) && !Directory.Exists(path))
+            {
+                iconPath = isFolder ? "folder" : Path.GetExtension(path);
+                flags |= ShgfiUseFileAttributes;
+            }
+
+            var result = SHGetFileInfo(iconPath, attributes, out var fileInfo, (uint)Marshal.SizeOf<ShFileInfo>(), flags);
+            if (result == nint.Zero || fileInfo.IconHandle == nint.Zero) return null;
+
+            try
+            {
+                using var icon = System.Drawing.Icon.FromHandle(fileInfo.IconHandle);
+                using var bitmap = icon.ToBitmap();
+                using var stream = new MemoryStream();
+                bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+                return stream.ToArray();
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                DestroyIcon(fileInfo.IconHandle);
             }
         }
 
@@ -2657,6 +2708,21 @@ namespace TrayDrop.Views
             UpdateItemsView();
         }
 
+        private void OnTypeGroupHeaderClicked(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { Tag: string groupKey })
+            {
+                return;
+            }
+
+            if (!_collapsedTypeGroups.Add(groupKey))
+            {
+                _collapsedTypeGroups.Remove(groupKey);
+            }
+
+            UpdateItemsView();
+        }
+
         private void OnFilterClicked(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement { Tag: string filter })
@@ -2765,21 +2831,59 @@ namespace TrayDrop.Views
             var visible = ApplyCurrentSort(_trayItems
                 .Where(MatchesCurrentFilter)
                 .Where(MatchesCurrentSearch));
-            if (_visibleTrayItems.SequenceEqual(visible))
+            if (!_visibleTrayItems.SequenceEqual(visible))
+            {
+                _visibleTrayItems.Clear();
+                foreach (var item in visible)
+                {
+                    _visibleTrayItems.Add(item);
+                }
+            }
+
+            var rows = new List<object>();
+            if (_sortMode == "Type")
+            {
+                foreach (var group in visible
+                    .GroupBy(GetItemCategory)
+                    .OrderBy(group => GetTypeGroupDisplayName(group.Key), StringComparer.CurrentCulture))
+                {
+                    var isExpanded = !_collapsedTypeGroups.Contains(group.Key);
+                    rows.Add(new TrayItemGroupHeader(
+                        group.Key,
+                        GetTypeGroupDisplayName(group.Key),
+                        group.Count(),
+                        isExpanded));
+                    if (isExpanded)
+                    {
+                        rows.AddRange(group);
+                    }
+                }
+            }
+            else
+            {
+                rows.AddRange(visible);
+            }
+
+            if (_visibleTrayRows.SequenceEqual(rows))
             {
                 return;
             }
 
-            _visibleTrayItems.Clear();
-            foreach (var item in visible)
+            _visibleTrayRows.Clear();
+            foreach (var row in rows)
             {
-                _visibleTrayItems.Add(item);
+                _visibleTrayRows.Add(row);
             }
         }
 
         private bool MatchesCurrentFilter(TrayItem item)
         {
-            return _filterMode == "All" || GetItemCategory(item) == _filterMode;
+            if (_filterMode == "All") return true;
+
+            var category = GetItemCategory(item);
+            return _filterMode == "Other"
+                ? category.StartsWith("Extension:", StringComparison.Ordinal) || category == "NoExtension"
+                : category == _filterMode;
         }
 
         private bool MatchesCurrentSearch(TrayItem item)
@@ -2827,18 +2931,31 @@ namespace TrayDrop.Views
 
         private static string GetItemCategory(TrayItem item)
         {
-            if (item.IsFolder)
-            {
-                return "Folder";
-            }
+            return GetFileCategory(item.SourcePath, item.IsFolder);
+        }
 
-            var extension = Path.GetExtension(item.SourcePath).ToLowerInvariant();
-            if (extension is ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".heic") return "Image";
+        private static string GetFileCategory(string path, bool isFolder)
+        {
+            if (isFolder) return "Folder";
+
+            var extension = Path.GetExtension(path).ToLowerInvariant();
+            if (extension is ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".heic" or ".tif" or ".tiff" or ".ico" or ".avif" or ".svg" or ".raw" or ".cr2" or ".nef" or ".dng") return "Image";
             if (extension == ".pdf") return "Pdf";
-            if (extension is ".doc" or ".docx" or ".xls" or ".xlsx" or ".ppt" or ".pptx" or ".txt" or ".rtf") return "Document";
-            if (extension is ".mp3" or ".wav" or ".flac" or ".aac" or ".m4a" or ".ogg") return "Audio";
-            if (extension is ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm") return "Video";
-            return "Other";
+            if (extension is ".doc" or ".docx" or ".docm" or ".dotx" or ".odt" or ".pages" or ".rtf" or ".wps" or ".txt" or ".md" or ".log" or ".tex") return "Document";
+            if (extension is ".xls" or ".xlsx" or ".xlsm" or ".xlsb" or ".ods" or ".csv" or ".tsv" or ".numbers") return "Spreadsheet";
+            if (extension is ".ppt" or ".pptx" or ".pptm" or ".odp" or ".key") return "Presentation";
+            if (extension is ".zip" or ".rar" or ".7z" or ".tar" or ".gz" or ".bz2" or ".xz" or ".zst" or ".cab" or ".arj" or ".lzh" or ".isozip") return "Archive";
+            if (extension is ".iso" or ".img" or ".vhd" or ".vhdx" or ".dmg" or ".nrg" or ".mdf" or ".mds" or ".bin" or ".cue" or ".toast") return "DiskImage";
+            if (extension is ".exe" or ".msi" or ".msix" or ".msixbundle" or ".appx" or ".appxbundle" or ".bat" or ".cmd" or ".com" or ".scr" or ".jar" or ".appimage") return "Application";
+            if (extension is ".apk" or ".aab" or ".xapk" or ".ipa") return "MobileApp";
+            if (extension is ".c" or ".h" or ".cpp" or ".cxx" or ".cs" or ".java" or ".kt" or ".kts" or ".py" or ".js" or ".jsx" or ".ts" or ".tsx" or ".go" or ".rs" or ".php" or ".rb" or ".swift" or ".m" or ".mm" or ".scala" or ".sh" or ".ps1" or ".html" or ".htm" or ".css" or ".scss" or ".less" or ".json" or ".xml" or ".yaml" or ".yml" or ".toml" or ".sql" or ".vb" or ".fs" or ".r" or ".lua" or ".dart" or ".vue") return "Code";
+            if (extension is ".db" or ".sqlite" or ".sqlite3" or ".mdb" or ".accdb" or ".dbf" or ".bak") return "Database";
+            if (extension is ".ttf" or ".otf" or ".woff" or ".woff2" or ".fon") return "Font";
+            if (extension is ".psd" or ".ai" or ".eps" or ".indd" or ".xd" or ".fig" or ".sketch" or ".blend" or ".fbx" or ".obj" or ".stl" or ".dwg" or ".dxf") return "Design";
+            if (extension is ".epub" or ".mobi" or ".azw" or ".azw3" or ".cbz" or ".cbr") return "Ebook";
+            if (extension is ".mp3" or ".wav" or ".flac" or ".aac" or ".m4a" or ".ogg" or ".wma" or ".aiff" or ".opus") return "Audio";
+            if (extension is ".mp4" or ".mkv" or ".avi" or ".mov" or ".wmv" or ".webm" or ".flv" or ".m4v" or ".mpeg" or ".mpg" or ".3gp") return "Video";
+            return string.IsNullOrWhiteSpace(extension) ? "NoExtension" : $"Extension:{extension}";
         }
 
         private static string GetFilterDisplayName(string filter)
@@ -2853,6 +2970,37 @@ namespace TrayDrop.Views
                 "Folder" => "文件夹",
                 "Other" => "其他",
                 _ => "全部文件"
+            };
+        }
+
+        private static string GetTypeGroupDisplayName(string category)
+        {
+            if (category.StartsWith("Extension:", StringComparison.Ordinal))
+            {
+                return $"{category["Extension:".Length..].TrimStart('.').ToUpperInvariant()} 文件";
+            }
+
+            return category switch
+            {
+                "Image" => "图片类",
+                "Pdf" => "PDF 文档",
+                "Document" => "文档类",
+                "Spreadsheet" => "表格类",
+                "Presentation" => "演示文稿",
+                "Archive" => "压缩包",
+                "DiskImage" => "镜像文件",
+                "Application" => "Windows 应用程序",
+                "MobileApp" => "移动应用安装包",
+                "Code" => "代码与配置文件",
+                "Database" => "数据库文件",
+                "Font" => "字体文件",
+                "Design" => "设计与三维文件",
+                "Ebook" => "电子书",
+                "Audio" => "音频类",
+                "Video" => "视频类",
+                "Folder" => "文件夹",
+                "NoExtension" => "无扩展名文件",
+                _ => "其他文件"
             };
         }
 
@@ -3827,6 +3975,31 @@ namespace TrayDrop.Views
             public nint BlurRegion;
             public int TransitionOnMaximized;
         }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct ShFileInfo
+        {
+            public nint IconHandle;
+            public int IconIndex;
+            public uint Attributes;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string DisplayName;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+            public string TypeName;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern nint SHGetFileInfo(
+            string path,
+            uint fileAttributes,
+            out ShFileInfo fileInfo,
+            uint fileInfoSize,
+            uint flags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(nint iconHandle);
 
         [DllImport("user32.dll")]
         private static extern int GetSystemMetrics(int nIndex);

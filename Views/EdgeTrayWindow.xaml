@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:local="using:TrayDrop.Views"
     mc:Ignorable="d"
     Title="TrayDrop 暂寄"
     xml:lang="zh-CN">
@@ -32,6 +33,7 @@
                 <Style TargetType="TextBlock">
                     <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
                 </Style>
+                <local:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
                 <Style x:Key="TrayIconButtonStyle" TargetType="Button">
                     <Setter Property="Width" Value="36" />
                     <Setter Property="Height" Value="36" />
@@ -429,9 +431,45 @@
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate>
+                                        <Grid>
+                                            <Button
+                                                Tag="{Binding Key}"
+                                                Click="OnTypeGroupHeaderClicked"
+                                                Visibility="{Binding IsGroupHeader, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="2,6,2,4"
+                                                HorizontalContentAlignment="Stretch"
+                                                ToolTipService.ToolTip="展开或收起此文件类型">
+                                                <Grid ColumnSpacing="6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="18" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <FontIcon
+                                                        FontSize="12"
+                                                        Glyph="{Binding ChevronGlyph}"
+                                                        VerticalAlignment="Center"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        Text="{Binding Title}"
+                                                        FontSize="13"
+                                                        FontWeight="SemiBold"
+                                                        VerticalAlignment="Center" />
+                                                    <TextBlock
+                                                        Grid.Column="2"
+                                                        Text="{Binding Count}"
+                                                        FontSize="12"
+                                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                        VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
                                         <Border
                                             Padding="10"
                                             CornerRadius="14"
+                                            Visibility="{Binding IsItemRow, Converter={StaticResource BooleanToVisibilityConverter}}"
                                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                             <Border.ContextFlyout>
                                                 <MenuFlyout
@@ -571,6 +609,7 @@
                                                     AutomationProperties.Name="选择项目" />
                                             </Grid>
                                         </Border>
+                                        </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
