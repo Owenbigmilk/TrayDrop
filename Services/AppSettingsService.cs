@@ -23,6 +23,13 @@ namespace TrayDrop.Services
 
         public AppSettings Current { get; private set; }
 
+        public string HotkeyStatusMessage { get; private set; } = "快捷键已启用";
+
+        public void ReportHotkeyStatus(string message)
+        {
+            HotkeyStatusMessage = message;
+        }
+
         public void Save(AppSettings settings)
         {
             Current = Sanitize(settings);
@@ -117,12 +124,46 @@ namespace TrayDrop.Services
                 PanelHeight = Math.Clamp(settings.PanelHeight, 360, 900),
                 PanelSizePreset = preset,
                 DisplayStrategy = displayStrategy,
+                ToggleHotkeyModifiers = SanitizeHotkeyModifiers(settings.ToggleHotkeyModifiers),
+                ToggleHotkeyKey = SanitizeHotkeyKey(settings.ToggleHotkeyKey, "T"),
+                CopyAllHotkeyModifiers = SanitizeHotkeyModifiers(settings.CopyAllHotkeyModifiers),
+                CopyAllHotkeyKey = SanitizeHotkeyKey(settings.CopyAllHotkeyKey, "C"),
                 HasSeenFirstRunGuide = settings.HasSeenFirstRunGuide,
                 SettingsWindowLeft = settings.SettingsWindowLeft,
                 SettingsWindowTop = settings.SettingsWindowTop,
-                SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 520, 4096),
+                SettingsWindowWidth = Math.Clamp(settings.SettingsWindowWidth, 700, 4096),
                 SettingsWindowHeight = Math.Clamp(settings.SettingsWindowHeight, 640, 4096)
             };
+        }
+
+        private static string SanitizeHotkeyModifiers(string value)
+        {
+            return value is "Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift" or "Ctrl+Alt+Shift"
+                ? value
+                : "Ctrl+Alt";
+        }
+
+        private static string SanitizeHotkeyKey(string value, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return fallback;
+            }
+
+            var normalized = value.Trim().ToUpperInvariant();
+            if (normalized.Length == 1 && normalized[0] is >= 'A' and <= 'Z')
+            {
+                return normalized;
+            }
+
+            if (normalized.Length >= 2 && normalized[0] == 'F' &&
+                int.TryParse(normalized[1..], out var functionKey) &&
+                functionKey is >= 1 and <= 12)
+            {
+                return normalized;
+            }
+
+            return fallback;
         }
     }
 }

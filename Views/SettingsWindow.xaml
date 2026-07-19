@@ -15,152 +15,143 @@
 
     <Grid
         x:Name="SettingsContent"
-        MinWidth="520"
+        MinWidth="700"
         MinHeight="640"
         Loaded="OnSettingsContentLoaded">
-        <ScrollViewer
-            HorizontalScrollBarVisibility="Disabled"
-            HorizontalContentAlignment="Stretch"
-            VerticalScrollBarVisibility="Auto">
-            <Grid
-                Padding="24"
-                RowSpacing="22"
-                HorizontalAlignment="Stretch">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.Resources>
-                <Style TargetType="TextBlock">
-                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
-                </Style>
-                <Style TargetType="ComboBox">
-                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
-                    <Setter Property="HorizontalAlignment" Value="Stretch" />
-                </Style>
-                <Style TargetType="ComboBoxItem">
-                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
-                </Style>
-                <Style TargetType="Button">
-                    <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
-                </Style>
-                <Style TargetType="Slider">
-                    <Setter Property="HorizontalAlignment" Value="Stretch" />
-                </Style>
-                </Grid.Resources>
-                <StackPanel Grid.Row="0" Spacing="4">
-                <TextBlock Text="设置" FontSize="24" FontWeight="SemiBold" />
-                <TextBlock
-                    Text="TrayDrop 暂寄"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            </StackPanel>
+        <Grid.Resources>
+            <Style TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+            </Style>
+            <Style TargetType="ComboBox">
+                <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style TargetType="ComboBoxItem">
+                <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+            </Style>
+            <Style TargetType="Button">
+                <Setter Property="FontFamily" Value="Microsoft YaHei UI" />
+            </Style>
+            <Style TargetType="Slider">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+        </Grid.Resources>
 
-                <StackPanel Grid.Row="1" Spacing="12">
-                <TextBlock Text="浮标设置" FontSize="18" FontWeight="SemiBold" />
+        <NavigationView
+            x:Name="SettingsNavigation"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            PaneDisplayMode="Left"
+            OpenPaneLength="190"
+            SelectionChanged="OnNavigationSelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="外观" Tag="Appearance" IsSelected="True">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE790;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="快捷键" Tag="Hotkeys">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE765;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="自启动" Tag="Startup">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE768;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="更新" Tag="Updates">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
 
-                <StackPanel Spacing="6">
-                    <TextBlock Text="位置" />
-                    <ComboBox x:Name="SideComboBox" SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="右侧" Tag="Right" />
-                        <ComboBoxItem Content="左侧" Tag="Left" />
-                        <ComboBoxItem Content="顶部" Tag="Top" />
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="厚度" />
-                    <Slider
-                        x:Name="ThicknessSlider"
-                        Minimum="2"
-                        Maximum="36"
-                        StepFrequency="1"
-                        ValueChanged="OnSettingChanged" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="位置偏移" />
-                    <Slider
-                        x:Name="OffsetSlider"
-                        Minimum="0"
-                        Maximum="1"
-                        StepFrequency="0.01"
-                        ValueChanged="OnSettingChanged" />
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="显示位置策略" />
-                    <ComboBox x:Name="DisplayStrategyComboBox" SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="主显示器" Tag="Primary" />
-                        <ComboBoxItem Content="鼠标所在显示器" Tag="Pointer" />
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <ToggleSwitch
-                        x:Name="StartupToggle"
-                        Header="开机时自动启动 TrayDrop"
-                        Toggled="OnStartupToggled" />
-                    <TextBlock
-                        x:Name="StartupStatusText"
-                        FontSize="12"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="正在读取系统状态…" />
-                </StackPanel>
-
-                <Button Content="恢复默认设置" Click="OnResetClicked" />
-            </StackPanel>
-
-                <StackPanel Grid.Row="2" Spacing="12">
-                <TextBlock Text="托盘显示" FontSize="18" FontWeight="SemiBold" />
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="展开面板大小" />
-                    <ComboBox
-                        x:Name="PanelSizeComboBox"
-                        SelectionChanged="OnSettingChanged">
-                        <ComboBoxItem Content="紧凑" Tag="Compact" />
-                        <ComboBoxItem Content="标准" Tag="Standard" />
-                        <ComboBoxItem Content="宽松" Tag="Relaxed" />
-                        <ComboBoxItem Content="自定义（拖拽调整）" Tag="Custom" />
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Spacing="6">
-                    <TextBlock Text="排序方式" />
-                    <ComboBox SelectedIndex="0">
-                        <ComboBoxItem Content="自定义顺序" />
-                        <ComboBoxItem Content="最新在前" />
-                        <ComboBoxItem Content="最早在前" />
-                        <ComboBoxItem Content="按文件类型分组" />
-                    </ComboBox>
-                </StackPanel>
-            </StackPanel>
-
-                <StackPanel Grid.Row="3" Spacing="10">
-                    <TextBlock Text="帮助" FontSize="18" FontWeight="SemiBold" />
-                    <Expander Header="使用说明" HorizontalAlignment="Stretch">
-                        <StackPanel Padding="4,10,4,4" Spacing="8">
-                            <TextBlock Text="1. 将文件拖入屏幕边缘浮标" TextWrapping="Wrap" />
-                            <TextBlock Text="2. 悬停打开 TrayDrop" TextWrapping="Wrap" />
-                            <TextBlock Text="3. 搜索、筛选或预览文件" TextWrapping="Wrap" />
-                            <TextBlock Text="4. 勾选需要的文件并拖出" TextWrapping="Wrap" />
-                            <TextBlock
-                                Text="5. 移除卡片不会删除原文件"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextWrapping="Wrap" />
+            <Grid Padding="32,20,32,28">
+                <ScrollViewer x:Name="AppearancePage" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="18">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="外观" FontSize="26" FontWeight="SemiBold" />
+                            <TextBlock Text="调整浮标和展开托盘的显示方式" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                    </Expander>
-                </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="浮标位置" />
+                            <ComboBox x:Name="SideComboBox" SelectionChanged="OnSettingChanged">
+                                <ComboBoxItem Content="右侧" Tag="Right" />
+                                <ComboBoxItem Content="左侧" Tag="Left" />
+                                <ComboBoxItem Content="顶部" Tag="Top" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="浮标厚度" />
+                            <Slider x:Name="ThicknessSlider" Minimum="2" Maximum="36" StepFrequency="1" ValueChanged="OnSettingChanged" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="位置偏移" />
+                            <Slider x:Name="OffsetSlider" Minimum="0" Maximum="1" StepFrequency="0.01" ValueChanged="OnSettingChanged" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="显示位置策略" />
+                            <ComboBox x:Name="DisplayStrategyComboBox" SelectionChanged="OnSettingChanged">
+                                <ComboBoxItem Content="主显示器" Tag="Primary" />
+                                <ComboBoxItem Content="鼠标所在显示器" Tag="Pointer" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="展开面板大小" />
+                            <ComboBox x:Name="PanelSizeComboBox" SelectionChanged="OnSettingChanged">
+                                <ComboBoxItem Content="紧凑" Tag="Compact" />
+                                <ComboBoxItem Content="标准" Tag="Standard" />
+                                <ComboBoxItem Content="宽松" Tag="Relaxed" />
+                                <ComboBoxItem Content="自定义（拖拽调整）" Tag="Custom" />
+                            </ComboBox>
+                        </StackPanel>
+                        <Button Content="恢复默认设置" HorizontalAlignment="Left" Click="OnResetClicked" />
+                    </StackPanel>
+                </ScrollViewer>
 
-                <StackPanel Grid.Row="4" Spacing="4">
-                <TextBlock Text="关于" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Text="TrayDrop 暂寄" />
-                <TextBlock Text="作者 Junwei Wen" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
+                <ScrollViewer x:Name="HotkeysPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="20">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="快捷键" FontSize="26" FontWeight="SemiBold" />
+                            <TextBlock Text="快捷键在 TrayDrop 隐藏时也能使用" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="显示或隐藏托盘与浮标" FontWeight="SemiBold" />
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="ToggleModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
+                                <ComboBox x:Name="ToggleKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="复制托盘全部内容" FontWeight="SemiBold" />
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CopyAllModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
+                                <ComboBox x:Name="CopyAllKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
+                            </Grid>
+                        </StackPanel>
+                        <InfoBar x:Name="HotkeyStatusInfoBar" IsOpen="True" IsClosable="False" Severity="Informational" />
+                        <TextBlock Text="默认：Ctrl+Alt+T 显示/隐藏，Ctrl+Alt+C 复制全部。若组合被其他程序占用，TrayDrop 会继续使用默认组合。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="StartupPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="20">
+                        <TextBlock Text="自启动" FontSize="26" FontWeight="SemiBold" />
+                        <ToggleSwitch x:Name="StartupToggle" Header="开机时自动启动 TrayDrop" Toggled="OnStartupToggled" />
+                        <TextBlock x:Name="StartupStatusText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="正在读取系统状态…" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="UpdatesPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="20">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="更新" FontSize="26" FontWeight="SemiBold" />
+                            <TextBlock Text="通过 Microsoft Store 获取正式版本和后续更新" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <Button Content="在 Microsoft Store 中查看 TrayDrop" HorizontalAlignment="Left" Click="OnOpenStoreClicked" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="关于" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="TrayDrop 暂寄" />
+                            <TextBlock Text="作者 Junwei Wen" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
-        </ScrollViewer>
+        </NavigationView>
     </Grid>
 </Window>

@@ -14,6 +14,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Numerics;
@@ -22,6 +23,7 @@ using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
+using Windows.Storage.Pickers;
 using Windows.System;
 using Windows.UI.ViewManagement;
 using WinRT.Interop;
@@ -72,6 +74,15 @@ namespace TrayDrop.Views
         private const int WmGetMinMaxInfo = 0x0024;
         private const int WmEnterSizeMove = 0x0231;
         private const int WmExitSizeMove = 0x0232;
+        private const int WmHotkey = 0x0312;
+        private const int ToggleHotkeyId = 0x5101;
+        private const int CopyAllHotkeyId = 0x5102;
+        private const uint ModAlt = 0x0001;
+        private const uint ModControl = 0x0002;
+        private const uint ModShift = 0x0004;
+        private const uint ModNoRepeat = 0x4000;
+        private const int ShowWindowHide = 0;
+        private const int ShowWindowNoActivate = 4;
         private const int HtClient = 1;
         private const int HtLeft = 10;
         private const int HtRight = 11;
@@ -124,6 +135,7 @@ namespace TrayDrop.Views
         private bool _isSettingsOpen;
         private bool _isSearchActive;
         private bool _itemsLoadStarted;
+        private bool _isSurfaceHidden;
         private bool _verticalResizeFromTop;
         private int _verticalResizeStartPointerY;
         private RectInt32 _initialResizeBounds;
@@ -198,9 +210,12 @@ namespace TrayDrop.Views
 
             _subclassProc = WindowSubclassProc;
             SetWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId, 0);
+            RegisterConfiguredHotkeys();
             Closed += (_, _) =>
             {
                 CancelBoundsAnimation();
+                UnregisterHotKey(_windowHandle, ToggleHotkeyId);
+                UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
                 _appWindow.Changed -= OnAppWindowChanged;
                 _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
                 _settingsService.SettingsChanged -= OnSettingsChanged;
@@ -302,6 +317,7 @@ namespace TrayDrop.Views
 
         public void ShowSurface()
         {
+            _isSurfaceHidden = false;
             Activate();
             SetAlwaysOnTop();
             CaptureTargetWorkArea();
@@ -922,6 +938,7 @@ namespace TrayDrop.Views
         {
             _settings = settings.Clone();
             _targetWorkArea = null;
+            RegisterConfiguredHotkeys();
             if (_isUserResizing || _isApplyingResizeSettings)
             {
                 return;
@@ -2863,6 +2880,211 @@ namespace TrayDrop.Views
             SettingsRequested?.Invoke(this, EventArgs.Empty);
         }
 
+        private async void OnCopyAllClicked(object sender, RoutedEventArgs e)
+        {
+            await CopyAllItemsToClipboardAsync();
+        }
+
+        private async Task CopyAllItemsToClipboardAsync()
+        {
+            var storageItems = new List<IStorageItem>();
+            foreach (var item in _trayItems.Where(SourceExists))
+            {
+                try
+                {
+                    storageItems.Add(item.IsFolder
+                        ? await StorageFolder.GetFolderFromPathAsync(item.SourcePath)
+                        : await StorageFile.GetFileFromPathAsync(item.SourcePath));
+                }
+                catch
+                {
+                    // Continue copying the remaining available items.
+                }
+            }
+
+            if (storageItems.Count == 0)
+            {
+                ShowUserMessage("托盘中没有可复制的内容", InfoBarSeverity.Warning);
+                return;
+            }
+
+            try
+            {
+                var dataPackage = new DataPackage();
+                dataPackage.SetStorageItems(storageItems, readOnly: false);
+                Clipboard.SetContent(dataPackage);
+                Clipboard.Flush();
+                ShowUserMessage($"已复制 {storageItems.Count} 个项目", InfoBarSeverity.Success);
+            }
+            catch
+            {
+                ShowUserMessage("无法复制托盘内容", InfoBarSeverity.Error);
+            }
+        }
+
+        private async void OnExportZipClicked(object sender, RoutedEventArgs e)
+        {
+            var picker = new FileSavePicker
+            {
+                SuggestedFileName = $"TrayDrop-{DateTime.Now:yyyyMMdd-HHmmss}"
+            };
+            picker.FileTypeChoices.Add("ZIP 压缩包", new List<string> { ".zip" });
+            InitializeWithWindow.Initialize(picker, _windowHandle);
+            var targetFile = await picker.PickSaveFileAsync();
+            if (targetFile is null)
+            {
+                return;
+            }
+
+            try
+            {
+                using var output = new FileStream(targetFile.Path, FileMode.Create, FileAccess.Write, FileShare.None);
+                using var archive = new ZipArchive(output, ZipArchiveMode.Create);
+                var usedRootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in _trayItems.Where(SourceExists))
+                {
+                    var rootName = GetUniqueExportName(
+                        Path.GetFileName(item.SourcePath.TrimEnd(Path.DirectorySeparatorChar)),
+                        usedRootNames);
+                    AddPathToArchive(archive, item.SourcePath, rootName, targetFile.Path);
+                }
+
+                ShowUserMessage("ZIP 压缩包已创建", InfoBarSeverity.Success);
+            }
+            catch
+            {
+                ShowUserMessage("创建 ZIP 压缩包失败", InfoBarSeverity.Error);
+            }
+        }
+
+        private async void OnExportFolderClicked(object sender, RoutedEventArgs e)
+        {
+            var picker = new FolderPicker();
+            picker.FileTypeFilter.Add("*");
+            InitializeWithWindow.Initialize(picker, _windowHandle);
+            var parentFolder = await picker.PickSingleFolderAsync();
+            if (parentFolder is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var destination = GetUniqueDirectoryPath(
+                    parentFolder.Path,
+                    $"TrayDrop 导出 {DateTime.Now:yyyyMMdd-HHmmss}");
+                Directory.CreateDirectory(destination);
+                var usedRootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in _trayItems.Where(SourceExists))
+                {
+                    var rootName = GetUniqueExportName(
+                        Path.GetFileName(item.SourcePath.TrimEnd(Path.DirectorySeparatorChar)),
+                        usedRootNames);
+                    CopyPathToDirectory(item.SourcePath, Path.Combine(destination, rootName), destination);
+                }
+
+                ShowUserMessage($"已导出到 {destination}", InfoBarSeverity.Success);
+            }
+            catch
+            {
+                ShowUserMessage("导出到文件夹失败", InfoBarSeverity.Error);
+            }
+        }
+
+        private static string GetUniqueExportName(string requestedName, ISet<string> usedNames)
+        {
+            var name = string.IsNullOrWhiteSpace(requestedName) ? "项目" : requestedName;
+            var candidate = name;
+            var suffix = 2;
+            while (!usedNames.Add(candidate))
+            {
+                var extension = Path.GetExtension(name);
+                var stem = Path.GetFileNameWithoutExtension(name);
+                candidate = $"{stem} ({suffix++}){extension}";
+            }
+
+            return candidate;
+        }
+
+        private static string GetUniqueDirectoryPath(string parent, string name)
+        {
+            var candidate = Path.Combine(parent, name);
+            var suffix = 2;
+            while (Directory.Exists(candidate) || File.Exists(candidate))
+            {
+                candidate = Path.Combine(parent, $"{name} ({suffix++})");
+            }
+
+            return candidate;
+        }
+
+        private static void AddPathToArchive(
+            ZipArchive archive,
+            string sourcePath,
+            string entryName,
+            string excludedPath)
+        {
+            if (File.Exists(sourcePath))
+            {
+                if (!string.Equals(sourcePath, excludedPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    archive.CreateEntryFromFile(sourcePath, entryName, CompressionLevel.Optimal);
+                }
+                return;
+            }
+
+            archive.CreateEntry(entryName.TrimEnd('/') + "/");
+            foreach (var file in Directory.EnumerateFiles(sourcePath))
+            {
+                AddPathToArchive(
+                    archive,
+                    file,
+                    entryName + "/" + Path.GetFileName(file),
+                    excludedPath);
+            }
+
+            foreach (var directory in Directory.EnumerateDirectories(sourcePath))
+            {
+                if ((File.GetAttributes(directory) & System.IO.FileAttributes.ReparsePoint) != 0)
+                {
+                    continue;
+                }
+                AddPathToArchive(
+                    archive,
+                    directory,
+                    entryName + "/" + Path.GetFileName(directory),
+                    excludedPath);
+            }
+        }
+
+        private static void CopyPathToDirectory(string sourcePath, string destinationPath, string exportRoot)
+        {
+            if (File.Exists(sourcePath))
+            {
+                File.Copy(sourcePath, destinationPath, overwrite: false);
+                return;
+            }
+
+            Directory.CreateDirectory(destinationPath);
+            foreach (var file in Directory.EnumerateFiles(sourcePath))
+            {
+                File.Copy(file, Path.Combine(destinationPath, Path.GetFileName(file)), overwrite: false);
+            }
+
+            foreach (var directory in Directory.EnumerateDirectories(sourcePath))
+            {
+                if (string.Equals(directory, exportRoot, StringComparison.OrdinalIgnoreCase) ||
+                    (File.GetAttributes(directory) & System.IO.FileAttributes.ReparsePoint) != 0)
+                {
+                    continue;
+                }
+                CopyPathToDirectory(
+                    directory,
+                    Path.Combine(destinationPath, Path.GetFileName(directory)),
+                    exportRoot);
+            }
+        }
+
         private sealed class TrayItemNameComparer : IComparer<TrayItem>
         {
             private static readonly CompareInfo ChineseCompareInfo =
@@ -2903,6 +3125,21 @@ namespace TrayDrop.Views
             nuint subclassId,
             nuint refData)
         {
+            if (message == WmHotkey)
+            {
+                if ((int)wParam == ToggleHotkeyId)
+                {
+                    DispatcherQueue.TryEnqueue(ToggleSurfaceVisibility);
+                    return 0;
+                }
+
+                if ((int)wParam == CopyAllHotkeyId)
+                {
+                    DispatcherQueue.TryEnqueue(async () => await CopyAllItemsToClipboardAsync());
+                    return 0;
+                }
+            }
+
             if (message == WmNcHitTest && !_isExpanded)
             {
                 // Keep the thin top-edge HWND a client surface. Letting DWM classify its
@@ -2935,6 +3172,79 @@ namespace TrayDrop.Views
             }
 
             return DefSubclassProc(hWnd, message, wParam, lParam);
+        }
+
+        private void RegisterConfiguredHotkeys()
+        {
+            UnregisterHotKey(_windowHandle, ToggleHotkeyId);
+            UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
+
+            var toggleRegistered = TryRegisterHotkey(
+                ToggleHotkeyId,
+                _settings.ToggleHotkeyModifiers,
+                _settings.ToggleHotkeyKey);
+            var copyRegistered = TryRegisterHotkey(
+                CopyAllHotkeyId,
+                _settings.CopyAllHotkeyModifiers,
+                _settings.CopyAllHotkeyKey);
+
+            if (toggleRegistered && copyRegistered)
+            {
+                _settingsService.ReportHotkeyStatus("快捷键已启用");
+                return;
+            }
+
+            UnregisterHotKey(_windowHandle, ToggleHotkeyId);
+            UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
+            var fallbackToggle = TryRegisterHotkey(ToggleHotkeyId, "Ctrl+Alt", "T");
+            var fallbackCopy = TryRegisterHotkey(CopyAllHotkeyId, "Ctrl+Alt", "C");
+            _settingsService.ReportHotkeyStatus(
+                fallbackToggle && fallbackCopy
+                    ? "所选快捷键被其他程序占用，当前使用默认快捷键"
+                    : "快捷键被其他程序占用，暂时无法启用");
+        }
+
+        private bool TryRegisterHotkey(int id, string modifiers, string key)
+        {
+            var modifierFlags = ModNoRepeat;
+            if (modifiers.Contains("Ctrl", StringComparison.Ordinal)) modifierFlags |= ModControl;
+            if (modifiers.Contains("Alt", StringComparison.Ordinal)) modifierFlags |= ModAlt;
+            if (modifiers.Contains("Shift", StringComparison.Ordinal)) modifierFlags |= ModShift;
+
+            uint virtualKey;
+            if (key.Length == 1 && key[0] is >= 'A' and <= 'Z')
+            {
+                virtualKey = key[0];
+            }
+            else if (key.StartsWith('F') && int.TryParse(key[1..], out var functionKey) &&
+                     functionKey is >= 1 and <= 12)
+            {
+                virtualKey = (uint)(0x70 + functionKey - 1);
+            }
+            else
+            {
+                return false;
+            }
+
+            return RegisterHotKey(_windowHandle, id, modifierFlags, virtualKey);
+        }
+
+        private void ToggleSurfaceVisibility()
+        {
+            if (_isSurfaceHidden)
+            {
+                _isSurfaceHidden = false;
+                CaptureTargetWorkArea();
+                ApplyCollapsedStateImmediately();
+                ShowWindow(_windowHandle, ShowWindowNoActivate);
+                SetAlwaysOnTop();
+                return;
+            }
+
+            CancelDockDrag(restoreOriginalDock: true);
+            ApplyCollapsedStateImmediately();
+            _isSurfaceHidden = true;
+            ShowWindow(_windowHandle, ShowWindowHide);
         }
 
         private nint HitTestResizeBorder(nint lParam)
@@ -3212,6 +3522,19 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll")]
         private static extern int GetSystemMetrics(int nIndex);
+
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool RegisterHotKey(
+            nint hWnd,
+            int id,
+            uint fsModifiers,
+            uint virtualKey);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool UnregisterHotKey(nint hWnd, int id);
 
         [DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(nint hWnd);

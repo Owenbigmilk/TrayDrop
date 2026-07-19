@@ -10,6 +10,7 @@ using TrayDrop.Models;
 using TrayDrop.Services;
 using Windows.ApplicationModel;
 using Windows.Graphics;
+using Windows.System;
 using WinRT.Interop;
 
 namespace TrayDrop.Views
@@ -26,7 +27,7 @@ namespace TrayDrop.Views
         private bool _isUpdatingStartup;
 
         private const uint SpiGetWorkArea = 0x0030;
-        private const int MinimumWindowWidth = 520;
+        private const int MinimumWindowWidth = 700;
         private const int MinimumWindowHeight = 640;
         private const int WmGetMinMaxInfo = 0x0024;
         private static readonly nuint SettingsSubclassId = 3;
@@ -36,6 +37,7 @@ namespace TrayDrop.Views
             _settingsService = settingsService;
             _isLoading = true;
             InitializeComponent();
+            InitializeHotkeyOptions();
             _isInitialized = true;
             Title = "设置";
             _windowHandle = WindowNative.GetWindowHandle(this);
@@ -62,6 +64,11 @@ namespace TrayDrop.Views
             OffsetSlider.Value = settings.IndicatorOffset;
             SelectPanelSizePreset(settings.PanelSizePreset);
             SelectDisplayStrategy(settings.DisplayStrategy);
+            SelectComboValue(ToggleModifiersComboBox, settings.ToggleHotkeyModifiers);
+            SelectComboValue(ToggleKeyComboBox, settings.ToggleHotkeyKey);
+            SelectComboValue(CopyAllModifiersComboBox, settings.CopyAllHotkeyModifiers);
+            SelectComboValue(CopyAllKeyComboBox, settings.CopyAllHotkeyKey);
+            UpdateHotkeyStatus();
 
             _isLoading = false;
             _ = RefreshStartupStatusAsync();
@@ -116,7 +123,105 @@ namespace TrayDrop.Views
             updated.PanelHeight = panelSize.Height;
             updated.PanelSizePreset = panelSizePreset;
             updated.DisplayStrategy = GetSelectedDisplayStrategy();
+            updated.ToggleHotkeyModifiers = GetSelectedComboValue(ToggleModifiersComboBox, "Ctrl+Alt");
+            updated.ToggleHotkeyKey = GetSelectedComboValue(ToggleKeyComboBox, "T");
+            updated.CopyAllHotkeyModifiers = GetSelectedComboValue(CopyAllModifiersComboBox, "Ctrl+Alt");
+            updated.CopyAllHotkeyKey = GetSelectedComboValue(CopyAllKeyComboBox, "C");
             _settingsService.Save(updated);
+        }
+
+        private void InitializeHotkeyOptions()
+        {
+            var modifiers = new[] { "Ctrl+Alt", "Ctrl+Shift", "Alt+Shift", "Ctrl+Alt+Shift" };
+            foreach (var modifier in modifiers)
+            {
+                ToggleModifiersComboBox.Items.Add(modifier);
+                CopyAllModifiersComboBox.Items.Add(modifier);
+            }
+
+            for (var key = 'A'; key <= 'Z'; key++)
+            {
+                ToggleKeyComboBox.Items.Add(key.ToString());
+                CopyAllKeyComboBox.Items.Add(key.ToString());
+            }
+
+            for (var key = 1; key <= 12; key++)
+            {
+                ToggleKeyComboBox.Items.Add($"F{key}");
+                CopyAllKeyComboBox.Items.Add($"F{key}");
+            }
+        }
+
+        private void OnHotkeySettingChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isInitialized || _isLoading ||
+                ToggleModifiersComboBox.SelectedItem is null || ToggleKeyComboBox.SelectedItem is null ||
+                CopyAllModifiersComboBox.SelectedItem is null || CopyAllKeyComboBox.SelectedItem is null)
+            {
+                return;
+            }
+
+            var toggleGesture = $"{ToggleModifiersComboBox.SelectedItem}+{ToggleKeyComboBox.SelectedItem}";
+            var copyGesture = $"{CopyAllModifiersComboBox.SelectedItem}+{CopyAllKeyComboBox.SelectedItem}";
+            if (string.Equals(toggleGesture, copyGesture, StringComparison.OrdinalIgnoreCase))
+            {
+                HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
+                HotkeyStatusInfoBar.Message = "两个功能不能使用同一组快捷键";
+                return;
+            }
+
+            SaveCurrentSettings();
+            UpdateHotkeyStatus();
+        }
+
+        private void UpdateHotkeyStatus()
+        {
+            if (HotkeyStatusInfoBar is null)
+            {
+                return;
+            }
+
+            var message = _settingsService.HotkeyStatusMessage;
+            HotkeyStatusInfoBar.Message = message;
+            HotkeyStatusInfoBar.Severity = message == "快捷键已启用"
+                ? InfoBarSeverity.Success
+                : InfoBarSeverity.Warning;
+        }
+
+        private static string GetSelectedComboValue(ComboBox comboBox, string fallback)
+        {
+            return comboBox.SelectedItem?.ToString() ?? fallback;
+        }
+
+        private static void SelectComboValue(ComboBox comboBox, string value)
+        {
+            comboBox.SelectedItem = value;
+            if (comboBox.SelectedIndex < 0)
+            {
+                comboBox.SelectedIndex = 0;
+            }
+        }
+
+        private void OnNavigationSelectionChanged(
+            NavigationView sender,
+            NavigationViewSelectionChangedEventArgs args)
+        {
+            if (AppearancePage is null || args.SelectedItemContainer?.Tag is not string page)
+            {
+                return;
+            }
+
+            AppearancePage.Visibility = page == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
+            HotkeysPage.Visibility = page == "Hotkeys" ? Visibility.Visible : Visibility.Collapsed;
+            StartupPage.Visibility = page == "Startup" ? Visibility.Visible : Visibility.Collapsed;
+            UpdatesPage.Visibility = page == "Updates" ? Visibility.Visible : Visibility.Collapsed;
+            if (page == "Hotkeys") UpdateHotkeyStatus();
+        }
+
+        private async void OnOpenStoreClicked(object sender, RoutedEventArgs e)
+        {
+            await Launcher.LaunchUriAsync(
+                new Uri("ms-windows-store://pdp/?ProductId=9NV3DFQ8D914"));
         }
 
         private string GetSelectedDisplayStrategy()

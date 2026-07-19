@@ -19,13 +19,21 @@ namespace TrayDrop.Models
 
         public string DisplayStrategy { get; set; } = "Primary";
 
+        public string ToggleHotkeyModifiers { get; set; } = "Ctrl+Alt";
+
+        public string ToggleHotkeyKey { get; set; } = "T";
+
+        public string CopyAllHotkeyModifiers { get; set; } = "Ctrl+Alt";
+
+        public string CopyAllHotkeyKey { get; set; } = "C";
+
         public bool HasSeenFirstRunGuide { get; set; }
 
         public int SettingsWindowLeft { get; set; } = -1;
 
         public int SettingsWindowTop { get; set; } = -1;
 
-        public int SettingsWindowWidth { get; set; } = 520;
+        public int SettingsWindowWidth { get; set; } = 760;
 
         public int SettingsWindowHeight { get; set; } = 720;
 
@@ -41,6 +49,10 @@ namespace TrayDrop.Models
                 PanelHeight = PanelHeight,
                 PanelSizePreset = PanelSizePreset,
                 DisplayStrategy = DisplayStrategy,
+                ToggleHotkeyModifiers = ToggleHotkeyModifiers,
+                ToggleHotkeyKey = ToggleHotkeyKey,
+                CopyAllHotkeyModifiers = CopyAllHotkeyModifiers,
+                CopyAllHotkeyKey = CopyAllHotkeyKey,
                 HasSeenFirstRunGuide = HasSeenFirstRunGuide,
                 SettingsWindowLeft = SettingsWindowLeft,
                 SettingsWindowTop = SettingsWindowTop,
