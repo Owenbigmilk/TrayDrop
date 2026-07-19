@@ -185,6 +185,7 @@ namespace TrayDrop.Views
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
+            _appWindow.Changed += OnAppWindowChanged;
             WindowIconService.Apply(_appWindow);
             ApplySystemTheme();
             _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
@@ -200,6 +201,7 @@ namespace TrayDrop.Views
             Closed += (_, _) =>
             {
                 CancelBoundsAnimation();
+                _appWindow.Changed -= OnAppWindowChanged;
                 _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
                 _settingsService.SettingsChanged -= OnSettingsChanged;
                 RemoveWindowSubclass(_windowHandle, _subclassProc, ResizeSubclassId);
@@ -243,6 +245,20 @@ namespace TrayDrop.Views
         private void OnSystemColorValuesChanged(UISettings sender, object args)
         {
             DispatcherQueue.TryEnqueue(ApplySystemTheme);
+        }
+
+        private void OnAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+        {
+            if (!args.DidSizeChange || !_isExpanded ||
+                _surfaceState is SurfaceState.Expanding or SurfaceState.Collapsing)
+            {
+                return;
+            }
+
+            // A window region does not resize with its HWND. Keep the outer clip
+            // synchronized during both native and XAML-driven live resizing so
+            // the newly exposed area never becomes transparent.
+            ApplyExpandedWindowRegion();
         }
 
         private void ApplySystemTheme()
@@ -868,6 +884,7 @@ namespace TrayDrop.Views
             {
                 _appWindow.MoveAndResize(GetExpandedBounds());
             }
+            ApplyExpandedWindowRegion();
             ResetExpandedContentVisualState();
             SurfaceRoot.Background = GetSurfaceFillBrush();
             SurfaceRoot.Opacity = 1;
@@ -1125,6 +1142,31 @@ namespace TrayDrop.Views
             var width = Math.Max(1, _appWindow.Size.Width);
             var height = Math.Max(1, _appWindow.Size.Height);
             var cornerDiameter = Math.Max(1, 2 * ToPhysicalPixels(CollapsedHandleCornerRadius));
+            var region = CreateRoundRectRgn(
+                0,
+                0,
+                width + 1,
+                height + 1,
+                cornerDiameter,
+                cornerDiameter);
+            if (region == 0)
+            {
+                return;
+            }
+
+            if (SetWindowRgn(_windowHandle, region, true) == 0)
+            {
+                DeleteObject(region);
+            }
+        }
+
+        private void ApplyExpandedWindowRegion()
+        {
+            var width = Math.Max(1, _appWindow.Size.Width);
+            var height = Math.Max(1, _appWindow.Size.Height);
+            var cornerDiameter = Math.Max(
+                1,
+                2 * ToPhysicalPixels(TraySurface.CornerRadius.TopLeft));
             var region = CreateRoundRectRgn(
                 0,
                 0,

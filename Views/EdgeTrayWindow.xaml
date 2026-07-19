@@ -81,7 +81,7 @@
             x:Name="TraySurface"
             Padding="24,10,24,16"
             Background="{ThemeResource TrayAcrylicBrush}"
-            CornerRadius="10"
+            CornerRadius="22"
             BorderThickness="0"
             Opacity="0"
             Visibility="Collapsed">
@@ -95,7 +95,8 @@
                 <Border
                     x:Name="DropStateTint"
                     Grid.RowSpan="3"
-                    Margin="-8"
+                    Margin="-24,-10,-24,-16"
+                    CornerRadius="22"
                     Background="{ThemeResource AccentFillColorSecondaryBrush}"
                     Opacity="0" />
 
@@ -103,6 +104,7 @@
                     x:Name="DockPreviewOverlay"
                     Grid.RowSpan="3"
                     Margin="-24,-10,-24,-16"
+                    CornerRadius="22"
                     Background="{ThemeResource AccentFillColorTertiaryBrush}"
                     BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     BorderThickness="2"
