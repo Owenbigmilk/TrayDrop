@@ -214,19 +214,21 @@
                         <Button
                             Grid.Column="3"
                             Style="{StaticResource TrayIconButtonStyle}"
-                            ToolTipService.ToolTip="复制和导出">
+                            ToolTipService.ToolTip="更多操作">
                             <Button.Flyout>
                                 <MenuFlyout
                                     Placement="Bottom"
                                     Opened="OnTrayFlyoutOpened"
                                     Closed="OnTrayFlyoutClosed">
+                                    <MenuFlyoutItem Text="删除所选项目" Click="OnDeleteSelectedItemsClicked" />
+                                    <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Text="复制托盘全部内容" Click="OnCopyAllClicked" />
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutItem Text="导出为 ZIP 压缩包" Click="OnExportZipClicked" />
-                                    <MenuFlyoutItem Text="导出到新文件夹" Click="OnExportFolderClicked" />
+                                    <MenuFlyoutItem Text="导出到文件夹" Click="OnExportFolderClicked" />
                                 </MenuFlyout>
                             </Button.Flyout>
-                            <FontIcon FontSize="16" Glyph="&#xE74D;" />
+                            <FontIcon FontSize="16" Glyph="&#xE712;" />
                         </Button>
 
                         <Button
@@ -398,16 +400,10 @@
 
                         <Grid
                             x:Name="ItemsContainer"
-                            Visibility="Collapsed"
-                            RowSpacing="12">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
+                            Visibility="Collapsed">
 
                             <ListView
                                 x:Name="TrayItemsList"
-                                Grid.Row="0"
                                 AllowDrop="True"
                                 Background="Transparent"
                                 BorderThickness="0"
@@ -474,13 +470,6 @@
                                                         Click="OnCopyPathClicked"
                                                         FontFamily="Microsoft YaHei UI"
                                                         Language="zh-CN" />
-                                                    <MenuFlyoutSeparator />
-                                                    <MenuFlyoutItem
-                                                        Text="移除"
-                                                        Tag="{Binding Id}"
-                                                        Click="OnRemoveItemClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
                                                 </MenuFlyout>
                                             </Border.ContextFlyout>
                                             <Grid ColumnSpacing="6">
@@ -489,11 +478,10 @@
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="24" />
                                                     <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <Border
-                                                    Grid.ColumnSpan="5"
+                                                    Grid.ColumnSpan="4"
                                                     Margin="-6"
                                                     CornerRadius="10"
                                                     Background="{ThemeResource AccentFillColorTertiaryBrush}"
@@ -581,35 +569,12 @@
                                                     IsChecked="{Binding IsSelected, Mode=TwoWay}"
                                                     VerticalAlignment="Center"
                                                     AutomationProperties.Name="选择项目" />
-
-                                                <Button
-                                                    Grid.Column="4"
-                                                    Width="30"
-                                                    Height="30"
-                                                    MinWidth="30"
-                                                    Padding="0"
-                                                    CornerRadius="15"
-                                                    Tag="{Binding Id}"
-                                                    Click="OnRemoveItemClicked"
-                                                    AutomationProperties.Name="移除"
-                                                    ToolTipService.ToolTip="移除"
-                                                    Foreground="#C42B1C"
-                                                    VerticalAlignment="Center">
-                                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
-                                                </Button>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
 
-                            <Button
-                                Grid.Row="1"
-                                Content="清空"
-                                HorizontalAlignment="Center"
-                                Padding="24,8"
-                                CornerRadius="18"
-                                Click="OnClearItemsClicked" />
                         </Grid>
 
                         <Border

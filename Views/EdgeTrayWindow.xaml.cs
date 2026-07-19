@@ -2053,38 +2053,26 @@ namespace TrayDrop.Views
             }
         }
 
-        private async void OnClearItemsClicked(object sender, RoutedEventArgs e)
+        private async void OnDeleteSelectedItemsClicked(object sender, RoutedEventArgs e)
         {
-            foreach (var item in _trayItems)
+            var selectedItems = _trayItems.Where(item => item.IsSelected).ToList();
+            if (selectedItems.Count == 0)
+            {
+                ShowUserMessage("请先勾选要删除的项目", InfoBarSeverity.Warning);
+                return;
+            }
+
+            foreach (var item in selectedItems)
             {
                 item.PropertyChanged -= OnTrayItemPropertyChanged;
+                _trayItems.Remove(item);
             }
 
-            _trayItems.Clear();
-            ClosePreview();
+            if (selectedItems.Any(item => item.Id == _previewItemId)) ClosePreview();
+            NormalizeCustomOrder();
             UpdateItemsView();
             await SaveTrayItemsAsync();
-        }
-
-        private async void OnRemoveItemClicked(object sender, RoutedEventArgs e)
-        {
-            if (sender is FrameworkElement { Tag: string id })
-            {
-                var item = _trayItems.FirstOrDefault(candidate => candidate.Id == id);
-                if (item is not null)
-                {
-                    item.PropertyChanged -= OnTrayItemPropertyChanged;
-                    _trayItems.Remove(item);
-                    if (_previewItemId == item.Id)
-                    {
-                        ClosePreview();
-                    }
-
-                    NormalizeCustomOrder();
-                    UpdateItemsView();
-                    await SaveTrayItemsAsync();
-                }
-            }
+            ShowUserMessage($"已从托盘删除 {selectedItems.Count} 个项目", InfoBarSeverity.Success);
         }
 
         private async void OnPreviewItemClicked(object sender, RoutedEventArgs e)
