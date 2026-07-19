@@ -11,7 +11,7 @@
   <Identity
     Name="OwenJunweiWen.TrayDrop"
     Publisher="CN=A3B13BF2-E248-4AFB-9E9C-9C171326828D"
-    Version="0.1.3.0" />
+    Version="0.1.5.0" />
 
   <mp:PhoneIdentity PhoneProductId="e86ef17d-2cf7-4aeb-bef3-3cc117ed99ae" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -36,12 +36,17 @@
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
         DisplayName="TrayDrop 暂寄"
-        Description="TrayDrop 暂寄：轻量的 Windows 文件暂存与拖放中转工具"
+        Description="TrayDrop 暂寄：轻量的 Windows 文件暂存与拖放中转站工具"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"  Square71x71Logo="Assets\SmallTile.png" Square310x310Logo="Assets\LargeTile.png"/>
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
+        <uap:InitialRotationPreference>
+          <uap:Rotation Preference="landscape"/>
+          <uap:Rotation Preference="portrait"/>
+          <uap:Rotation Preference="landscapeFlipped"/>
+          <uap:Rotation Preference="portraitFlipped"/></uap:InitialRotationPreference>
       </uap:VisualElements>
       <Extensions>
       <desktop:Extension

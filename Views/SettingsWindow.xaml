@@ -124,6 +124,7 @@
                         <ComboBoxItem Content="紧凑" Tag="Compact" />
                         <ComboBoxItem Content="标准" Tag="Standard" />
                         <ComboBoxItem Content="宽松" Tag="Relaxed" />
+                        <ComboBoxItem Content="自定义（拖拽调整）" Tag="Custom" />
                     </ComboBox>
                 </StackPanel>
 

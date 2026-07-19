@@ -14,6 +14,7 @@ namespace TrayDrop.Models
 
         public int PanelHeight { get; set; } = 560;
 
+        // "Custom" is used after the user resizes the tray directly.
         public string PanelSizePreset { get; set; } = "Standard";
 
         public string DisplayStrategy { get; set; } = "Primary";

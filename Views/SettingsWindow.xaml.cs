@@ -101,7 +101,11 @@ namespace TrayDrop.Views
             }
 
             var panelSizePreset = GetSelectedPanelSizePreset();
-            var panelSize = GetPanelSize(panelSizePreset);
+            // A manual tray resize must survive unrelated settings changes.
+            // Only a named preset is allowed to replace its saved dimensions.
+            var panelSize = panelSizePreset == "Custom"
+                ? (Width: _settingsService.Current.PanelWidth, Height: _settingsService.Current.PanelHeight)
+                : GetPanelSize(panelSizePreset);
 
             var updated = _settingsService.Current.Clone();
             updated.IndicatorSide = GetSelectedSide();

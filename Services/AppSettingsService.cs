@@ -32,7 +32,11 @@ namespace TrayDrop.Services
                 var json = JsonSerializer.Serialize(
                     Current,
                     new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(_settingsPath, json);
+                // Do not expose a partially written settings file if the process is
+                // interrupted while a resize is being persisted.
+                var temporaryPath = _settingsPath + ".tmp";
+                File.WriteAllText(temporaryPath, json);
+                File.Move(temporaryPath, _settingsPath, overwrite: true);
             }
             catch
             {
@@ -96,7 +100,7 @@ namespace TrayDrop.Services
                 : settings.IndicatorSide is "Left" or "Right" or "Top"
                     ? settings.IndicatorSide
                     : "Right";
-            var preset = settings.PanelSizePreset is "Compact" or "Standard" or "Relaxed"
+            var preset = settings.PanelSizePreset is "Compact" or "Standard" or "Relaxed" or "Custom"
                 ? settings.PanelSizePreset
                 : "Standard";
             var displayStrategy = settings.DisplayStrategy is "Primary" or "Pointer"

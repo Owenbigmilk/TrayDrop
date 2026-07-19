@@ -61,7 +61,7 @@ namespace TrayDrop.Views
         private const uint DwmBbBlurRegion = 0x00000002;
         private const int DwmColorNone = unchecked((int)0xFFFFFFFE);
         private const uint SpiGetWorkArea = 0x0030;
-        private const int DockTargetThreshold = 96;
+        private const int DockTargetThreshold = 72;
         private const int DragOutCollapseDistance = 150;
 
         private const int GwlStyle = -16;
@@ -151,6 +151,7 @@ namespace TrayDrop.Views
         private int _expandedWidth = DefaultExpandedWidth;
         private int _expandedHeight = DefaultExpandedHeight;
         private AppSettings _settings;
+        private NativeRect? _targetWorkArea;
 
         public event EventHandler? SurfacePointerEntered;
         public event EventHandler? SurfacePointerExited;
@@ -287,6 +288,7 @@ namespace TrayDrop.Views
         {
             Activate();
             SetAlwaysOnTop();
+            CaptureTargetWorkArea();
             if (!_itemsLoadStarted)
             {
                 _itemsLoadStarted = true;
@@ -357,6 +359,9 @@ namespace TrayDrop.Views
                 return;
             }
 
+            // Resolve once for this presentation. Re-querying the cursor while
+            // animation/layout is running can switch monitors mid-transition.
+            CaptureTargetWorkArea();
             BeginExpandAnimation();
         }
 
@@ -899,6 +904,7 @@ namespace TrayDrop.Views
         private void OnSettingsChanged(object? sender, AppSettings settings)
         {
             _settings = settings.Clone();
+            _targetWorkArea = null;
             if (_isUserResizing || _isApplyingResizeSettings)
             {
                 return;
@@ -1305,6 +1311,7 @@ namespace TrayDrop.Views
 
             if (GetCursorPos(out var cursor) && _dockDragTargetSide is not null)
             {
+                CaptureTargetWorkArea(cursor);
                 var anchoredBounds = CalculatePointerAnchoredDockDragBounds(cursor);
                 FinishDockDrag(
                     _dockDragTargetSide,
@@ -1337,7 +1344,7 @@ namespace TrayDrop.Views
 
         private string? GetDockTargetSide(NativePoint cursor)
         {
-            var workArea = GetTargetWorkArea();
+            var workArea = CaptureTargetWorkArea(cursor);
             var threshold = ToPhysicalPixels(DockTargetThreshold);
             var topDistance = Math.Abs(cursor.Y - workArea.Top);
             var leftDistance = Math.Abs(cursor.X - workArea.Left);
@@ -1352,24 +1359,6 @@ namespace TrayDrop.Views
                 }
 
                 return closestDistance == leftDistance ? "Left" : "Right";
-            }
-
-            var deltaX = cursor.X - _dockDragStartPointer.X;
-            var deltaY = cursor.Y - _dockDragStartPointer.Y;
-            var intentThreshold = ToPhysicalPixels(48);
-            if (deltaY <= -intentThreshold && Math.Abs(deltaY) >= Math.Abs(deltaX) * 0.75)
-            {
-                return "Top";
-            }
-
-            if (deltaX <= -intentThreshold && Math.Abs(deltaX) >= Math.Abs(deltaY) * 0.75)
-            {
-                return "Left";
-            }
-
-            if (deltaX >= intentThreshold && Math.Abs(deltaX) >= Math.Abs(deltaY) * 0.75)
-            {
-                return "Right";
             }
 
             return null;
@@ -1415,13 +1404,13 @@ namespace TrayDrop.Views
                 _ => Math.Abs(workArea.Right - cursor.X)
             };
             var threshold = ToPhysicalPixels(DockTargetThreshold);
-            if (distance > threshold)
-            {
-                return 0.16;
-            }
+            if (distance > threshold) return 0;
 
             var proximity = 1 - Math.Clamp(distance / Math.Max(1.0, threshold), 0, 1);
-            return 0.16 + (0.84 * proximity * proximity);
+            // Keep the pointer anchored to the window while dragging. The edge
+            // becomes noticeably magnetic only at close range; release still
+            // performs the final, exact dock.
+            return 0.08 + (0.52 * proximity * proximity * proximity);
         }
 
         private static RectInt32 BlendBounds(RectInt32 from, RectInt32 to, double progress)
@@ -1687,6 +1676,7 @@ namespace TrayDrop.Views
             var updated = _settings.Clone();
             updated.PanelWidth = _expandedWidth;
             updated.PanelHeight = _expandedHeight;
+            updated.PanelSizePreset = "Custom";
             updated.DockEdge = updated.IndicatorSide;
             _settings = updated;
             _isApplyingResizeSettings = true;
@@ -3022,33 +3012,66 @@ namespace TrayDrop.Views
 
         private NativeRect GetTargetWorkArea()
         {
+            if (_targetWorkArea is NativeRect targetWorkArea)
+            {
+                return targetWorkArea;
+            }
+
+            return CaptureTargetWorkArea();
+        }
+
+        private NativeRect CaptureTargetWorkArea()
+        {
+            return _settings.DisplayStrategy == "Pointer" && GetCursorPos(out var cursor)
+                ? CaptureTargetWorkArea(cursor)
+                : CapturePrimaryWorkArea();
+        }
+
+        private NativeRect CaptureTargetWorkArea(NativePoint cursor)
+        {
             try
             {
-                DisplayArea displayArea;
-                if (_settings.DisplayStrategy == "Pointer" && GetCursorPos(out var cursor))
-                {
-                    displayArea = DisplayArea.GetFromPoint(
-                        new PointInt32(cursor.X, cursor.Y),
-                        DisplayAreaFallback.Nearest);
-                }
-                else
-                {
-                    displayArea = DisplayArea.Primary;
-                }
-
-                var workArea = displayArea.WorkArea;
-                return new NativeRect
-                {
-                    Left = workArea.X,
-                    Top = workArea.Y,
-                    Right = workArea.X + workArea.Width,
-                    Bottom = workArea.Y + workArea.Height
-                };
+                var displayArea = DisplayArea.GetFromPoint(
+                    new PointInt32(cursor.X, cursor.Y),
+                    DisplayAreaFallback.Nearest);
+                var workArea = ToNativeRect(displayArea);
+                _targetWorkArea = workArea;
+                return workArea;
             }
             catch
             {
-                return GetPrimaryWorkAreaFallback();
+                var workArea = GetPrimaryWorkAreaFallback();
+                _targetWorkArea = workArea;
+                return workArea;
             }
+        }
+
+        private NativeRect CapturePrimaryWorkArea()
+        {
+            try
+            {
+                var workArea = ToNativeRect(DisplayArea.Primary);
+                _targetWorkArea = workArea;
+                return workArea;
+            }
+            catch
+            {
+                var workArea = GetPrimaryWorkAreaFallback();
+                _targetWorkArea = workArea;
+                return workArea;
+            }
+        }
+
+        private static NativeRect ToNativeRect(DisplayArea displayArea)
+        {
+            var workArea = displayArea.WorkArea;
+            return new NativeRect
+            {
+                Left = workArea.X,
+                Top = workArea.Y,
+                Right = workArea.X + workArea.Width,
+                Bottom = workArea.Y + workArea.Height
+            };
         }
 
         private static NativeRect GetPrimaryWorkAreaFallback()
