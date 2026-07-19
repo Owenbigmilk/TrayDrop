@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml.Media;
+using TrayDrop.Services;
 
 namespace TrayDrop.Models
 {
@@ -58,7 +59,7 @@ namespace TrayDrop.Models
             }
         }
 
-        public string SelectionActionText => IsSelected ? "取消选择" : "选择";
+        public string SelectionActionText => IsSelected ? LocalizationService.T("取消选择") : LocalizationService.T("选择");
 
         public ImageSource? ThumbnailSource
         {
@@ -68,7 +69,7 @@ namespace TrayDrop.Models
 
         public string DisplayIconGlyph => IsMissing ? "\uE783" : IconGlyph;
 
-        public string MissingStatusText => IsMissing ? "源文件已移动或删除" : string.Empty;
+        public string MissingStatusText => IsMissing ? LocalizationService.T("源文件已移动或删除") : string.Empty;
 
         public bool IsGroupHeader => false;
 

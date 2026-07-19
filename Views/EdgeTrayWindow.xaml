@@ -7,8 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:local="using:TrayDrop.Views"
     mc:Ignorable="d"
-    Title="TrayDrop 暂寄"
-    xml:lang="zh-CN">
+    Title="TrayDrop 暂寄">
 
     <Grid
         x:Name="SurfaceRoot"
@@ -171,42 +170,36 @@
                                     <MenuFlyoutItem
                                         Text="自定义顺序"
                                         Click="OnCustomOrderClicked"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI" />
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutItem
                                         Text="最新在前"
                                         Click="OnNewestFirstClicked"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI" />
                                     <MenuFlyoutItem
                                         Text="最早在前"
                                         Click="OnOldestFirstClicked"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI" />
                                     <MenuFlyoutItem
                                         Text="A 到 Z"
                                         Click="OnAlphabeticalClicked"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI" />
                                     <MenuFlyoutItem
                                         Text="按文件类型分组"
                                         Click="OnGroupByTypeClicked"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI" />
                                     <MenuFlyoutSeparator />
                                     <MenuFlyoutSubItem
                                         Text="筛选文件类型"
-                                        FontFamily="Microsoft YaHei UI"
-                                        Language="zh-CN">
-                                        <MenuFlyoutItem Text="全部文件" Tag="All" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="图片" Tag="Image" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="PDF" Tag="Pdf" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="文档" Tag="Document" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="音频" Tag="Audio" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="视频" Tag="Video" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="文件夹" Tag="Folder" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
-                                        <MenuFlyoutItem Text="其他" Tag="Other" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" Language="zh-CN" />
+                                        FontFamily="Microsoft YaHei UI">
+                                        <MenuFlyoutItem Text="全部文件" Tag="All" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="图片" Tag="Image" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="PDF" Tag="Pdf" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="文档" Tag="Document" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="音频" Tag="Audio" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="视频" Tag="Video" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="文件夹" Tag="Folder" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
+                                        <MenuFlyoutItem Text="其他" Tag="Other" Click="OnFilterClicked" FontFamily="Microsoft YaHei UI" />
                                     </MenuFlyoutSubItem>
                                 </MenuFlyout>
                             </Button.Flyout>
@@ -480,34 +473,29 @@
                                                         Text="预览"
                                                         Tag="{Binding Id}"
                                                         Click="OnPreviewItemClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
+                                                        FontFamily="Microsoft YaHei UI" />
                                                     <MenuFlyoutItem
                                                         Text="打开"
                                                         Tag="{Binding Id}"
                                                         Click="OnOpenItemClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
+                                                        FontFamily="Microsoft YaHei UI" />
                                                     <MenuFlyoutItem
                                                         Text="打开所在位置"
                                                         Tag="{Binding Id}"
                                                         Click="OnOpenLocationClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
+                                                        FontFamily="Microsoft YaHei UI" />
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem
                                                         Text="{Binding SelectionActionText}"
                                                         Tag="{Binding Id}"
                                                         Click="OnToggleSelectionClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
+                                                        FontFamily="Microsoft YaHei UI" />
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem
                                                         Text="复制路径"
                                                         Tag="{Binding Id}"
                                                         Click="OnCopyPathClicked"
-                                                        FontFamily="Microsoft YaHei UI"
-                                                        Language="zh-CN" />
+                                                        FontFamily="Microsoft YaHei UI" />
                                                 </MenuFlyout>
                                             </Border.ContextFlyout>
                                             <Grid ColumnSpacing="6">

@@ -40,8 +40,9 @@ namespace TrayDrop.Views
             _settingsService = settingsService;
             _isLoading = true;
             InitializeComponent();
+            LocalizationService.Apply(SettingsContent);
             _isInitialized = true;
-            Title = "TrayDrop 暂寄 设置";
+            Title = LocalizationService.IsEnglish ? "TrayDrop Settings" : "TrayDrop 暂寄 设置";
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -138,7 +139,7 @@ namespace TrayDrop.Views
             }
 
             HotkeyStatusInfoBar.Severity = InfoBarSeverity.Informational;
-            HotkeyStatusInfoBar.Message = "请直接按下想使用的组合键。";
+            HotkeyStatusInfoBar.Message = LocalizationService.T("请直接按下想使用的组合键。");
         }
 
         private void OnHotkeyCaptureKeyDown(object sender, KeyRoutedEventArgs e)
@@ -157,7 +158,7 @@ namespace TrayDrop.Views
             if (IsWindowsKeyDown())
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = "不支持 Windows 键组合，以免与系统快捷键冲突。";
+                HotkeyStatusInfoBar.Message = LocalizationService.T("不支持 Windows 键组合，以免与系统快捷键冲突。");
                 return;
             }
 
@@ -165,14 +166,14 @@ namespace TrayDrop.Views
             if (modifiers.Split('+', StringSplitOptions.RemoveEmptyEntries).Length < 2)
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = "请同时按住至少两个修饰键（Ctrl、Alt、Shift），以免覆盖系统或常用软件快捷键。";
+                HotkeyStatusInfoBar.Message = LocalizationService.T("请同时按住至少两个修饰键（Ctrl、Alt、Shift），以免覆盖系统或常用软件快捷键。");
                 return;
             }
 
             if (textBox == CopyByIndexHotkeyTextBox && !TryGetIndexDigit(e.Key, out _))
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = "“按顺序复制”请按住修饰键后，再按数字 1 到 9。";
+                HotkeyStatusInfoBar.Message = LocalizationService.T("“按顺序复制”请按住修饰键后，再按数字 1 到 9。");
                 return;
             }
 
@@ -234,15 +235,15 @@ namespace TrayDrop.Views
             var gestures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var configuredGestures = new List<(string Name, string Gesture)>
             {
-                ("显示或隐藏", FormatGesture(settings.ToggleHotkeyModifiers, settings.ToggleHotkeyKey)),
-                ("复制全部", FormatGesture(settings.CopyAllHotkeyModifiers, settings.CopyAllHotkeyKey)),
-                ("暂存选中项目", FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey))
+                (LocalizationService.T("显示或隐藏"), FormatGesture(settings.ToggleHotkeyModifiers, settings.ToggleHotkeyKey)),
+                (LocalizationService.T("复制全部"), FormatGesture(settings.CopyAllHotkeyModifiers, settings.CopyAllHotkeyKey)),
+                (LocalizationService.T("暂存选中项目"), FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey))
             };
 
             for (var index = 1; index <= 9; index++)
             {
                 configuredGestures.Add((
-                    $"复制第 {index} 项",
+                    LocalizationService.F("复制第 {0} 项", index),
                     FormatGesture(settings.CopyByIndexHotkeyModifiers, index.ToString())));
             }
 
@@ -250,7 +251,7 @@ namespace TrayDrop.Views
             {
                 if (!gestures.Add(gesture))
                 {
-                    message = $"“{name}”与另一项使用了相同的快捷键 {gesture}";
+                    message = LocalizationService.F("“{0}”与另一项使用了相同的快捷键 {1}", name, gesture);
                     return false;
                 }
             }
@@ -276,7 +277,7 @@ namespace TrayDrop.Views
             }
 
             var modifiers = (settings ?? _settingsService.Current).CopyByIndexHotkeyModifiers;
-            CopyByIndexPreviewText.Text = $"使用 {modifiers}+1 到 {modifiers}+9，复制当前托盘顺序中对应的项目。";
+            CopyByIndexPreviewText.Text = LocalizationService.F("使用 {0}+1 到 {0}+9，复制当前托盘顺序中对应的项目。", modifiers);
         }
 
         private void UpdateHotkeyStatus()
@@ -288,7 +289,7 @@ namespace TrayDrop.Views
 
             var message = _settingsService.HotkeyStatusMessage;
             HotkeyStatusInfoBar.Message = message;
-            HotkeyStatusInfoBar.Severity = message == "快捷键已启用"
+            HotkeyStatusInfoBar.Severity = message == LocalizationService.T("快捷键已启用")
                 ? InfoBarSeverity.Success
                 : InfoBarSeverity.Warning;
         }
@@ -312,7 +313,7 @@ namespace TrayDrop.Views
             {
                 "Number0" => "0", "Number1" => "1", "Number2" => "2", "Number3" => "3", "Number4" => "4",
                 "Number5" => "5", "Number6" => "6", "Number7" => "7", "Number8" => "8", "Number9" => "9",
-                "OemPlus" => "+", "OemMinus" => "-", "Space" => "空格", "Escape" => "Esc",
+                "OemPlus" => "+", "OemMinus" => "-", "Space" => LocalizationService.T("空格"), "Escape" => "Esc",
                 _ => key
             };
         }
@@ -375,12 +376,12 @@ namespace TrayDrop.Views
             try
             {
                 var version = Package.Current.Id.Version;
-                return $"版本 {version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
+            return LocalizationService.F("版本 {0}.{1}.{2}.{3}", version.Major, version.Minor, version.Build, version.Revision);
             }
             catch
             {
                 var version = Assembly.GetExecutingAssembly().GetName().Version;
-                return version is null ? "版本未知" : $"版本 {version}";
+            return version is null ? LocalizationService.T("版本未知") : LocalizationService.F("版本 {0}", version);
             }
         }
 
@@ -448,11 +449,11 @@ namespace TrayDrop.Views
                 StartupToggle.IsOn = startupTask.State == StartupTaskState.Enabled;
                 StartupStatusText.Text = startupTask.State switch
                 {
-                    StartupTaskState.Enabled => "已启用",
-                    StartupTaskState.Disabled => "已关闭",
-                    StartupTaskState.DisabledByUser => "开机启动未被系统允许",
-                    StartupTaskState.DisabledByPolicy => "开机启动未被系统允许",
-                    _ => "当前系统不支持此方式"
+                StartupTaskState.Enabled => LocalizationService.T("已启用"),
+                StartupTaskState.Disabled => LocalizationService.T("已关闭"),
+                StartupTaskState.DisabledByUser => LocalizationService.T("开机启动未被系统允许"),
+                StartupTaskState.DisabledByPolicy => LocalizationService.T("开机启动未被系统允许"),
+                _ => LocalizationService.T("当前系统不支持此方式")
                 };
                 StartupToggle.IsEnabled = startupTask.State is StartupTaskState.Enabled or StartupTaskState.Disabled;
             }
@@ -460,7 +461,7 @@ namespace TrayDrop.Views
             {
                 StartupToggle.IsOn = false;
                 StartupToggle.IsEnabled = false;
-                StartupStatusText.Text = "当前系统不支持此方式";
+                StartupStatusText.Text = LocalizationService.T("当前系统不支持此方式");
             }
             finally
             {
@@ -587,6 +588,8 @@ namespace TrayDrop.Views
 
         private void OnSettingsContentLoaded(object sender, RoutedEventArgs e)
         {
+            // NavigationView realizes its menu items during loading; localize them after realization.
+            LocalizationService.Apply(SettingsContent);
             if (_entranceAnimationPlayed)
             {
                 return;

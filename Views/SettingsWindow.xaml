@@ -7,8 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
     mc:Ignorable="d"
-    Title="设置"
-    xml:lang="zh-CN">
+    Title="设置">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />

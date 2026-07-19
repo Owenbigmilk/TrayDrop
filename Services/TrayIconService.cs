@@ -24,11 +24,11 @@ namespace TrayDrop.Services
             _dispatcherQueue = dispatcherQueue;
 
             _contextMenu = new ContextMenuStrip();
-            _contextMenu.Items.Add(CreateMenuItem("显示 TrayDrop", showTrayPreview));
-            _contextMenu.Items.Add(CreateMenuItem("隐藏 TrayDrop", hideTrayPreview));
-            _contextMenu.Items.Add(CreateMenuItem("设置", showSettings));
+            _contextMenu.Items.Add(CreateMenuItem(LocalizationService.T("显示 TrayDrop"), showTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem(LocalizationService.T("隐藏 TrayDrop"), hideTrayPreview));
+            _contextMenu.Items.Add(CreateMenuItem(LocalizationService.T("设置"), showSettings));
             _contextMenu.Items.Add(new ToolStripSeparator());
-            _contextMenu.Items.Add(CreateMenuItem("退出", exitApplication));
+            _contextMenu.Items.Add(CreateMenuItem(LocalizationService.T("退出"), exitApplication));
 
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "FileTray.ico");
             _trayIcon = File.Exists(iconPath) ? new Icon(iconPath) : null;
@@ -37,7 +37,7 @@ namespace TrayDrop.Services
             {
                 ContextMenuStrip = _contextMenu,
                 Icon = _trayIcon ?? SystemIcons.Application,
-                Text = "TrayDrop 暂寄",
+                Text = LocalizationService.T("TrayDrop 暂寄"),
                 Visible = true
             };
 

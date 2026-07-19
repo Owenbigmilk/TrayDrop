@@ -3,8 +3,7 @@
     x:Class="TrayDrop.Views.WelcomeWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="欢迎使用 TrayDrop 暂寄"
-    xml:lang="zh-CN">
+    Title="欢迎使用 TrayDrop 暂寄">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />

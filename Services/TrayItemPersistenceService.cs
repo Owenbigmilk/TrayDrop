@@ -43,26 +43,26 @@ namespace TrayDrop.Services
                 var records = JsonSerializer.Deserialize<List<PersistedTrayItem>>(json, _jsonOptions);
                 if (records is null)
                 {
-                    LastLoadMessage = "列表数据损坏，已自动重置";
+                    LastLoadMessage = LocalizationService.T("列表数据损坏，已自动重置");
                     return Array.Empty<TrayItem>();
                 }
 
                 var result = await Task.Run(() => RestoreItems(records)).ConfigureAwait(false);
                 if (result.HadFailures)
                 {
-                    LastLoadMessage = "部分暂存项目无法恢复";
+                    LastLoadMessage = LocalizationService.T("部分暂存项目无法恢复");
                 }
 
                 return result.Items;
             }
             catch (JsonException)
             {
-                LastLoadMessage = "列表数据损坏，已自动重置";
+                LastLoadMessage = LocalizationService.T("列表数据损坏，已自动重置");
                 return Array.Empty<TrayItem>();
             }
             catch
             {
-                LastLoadMessage = "无法恢复暂存列表";
+                LastLoadMessage = LocalizationService.T("无法恢复暂存列表");
                 return Array.Empty<TrayItem>();
             }
         }
@@ -139,7 +139,7 @@ namespace TrayDrop.Services
                         SourcePath = record.SourcePath,
                         IsFolder = record.IsFolder,
                         ItemTypeText = string.IsNullOrWhiteSpace(record.ItemTypeText)
-                            ? record.IsFolder ? "文件夹" : "文件"
+                            ? record.IsFolder ? LocalizationService.T("文件夹") : LocalizationService.T("文件")
                             : record.ItemTypeText,
                         IconGlyph = string.IsNullOrWhiteSpace(record.IconGlyph)
                             ? record.IsFolder ? "\uE8B7" : "\uE8A5"

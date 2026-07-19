@@ -24,7 +24,7 @@ namespace TrayDrop.Services
 
         public AppSettings Current { get; private set; }
 
-        public string HotkeyStatusMessage { get; private set; } = "快捷键已启用";
+        public string HotkeyStatusMessage { get; private set; } = LocalizationService.T("快捷键已启用");
 
         public void ReportHotkeyStatus(string message)
         {

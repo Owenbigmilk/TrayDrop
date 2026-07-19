@@ -198,6 +198,8 @@ namespace TrayDrop.Views
         public EdgeTrayWindow(AppSettingsService settingsService)
         {
             InitializeComponent();
+            LocalizationService.Apply(SurfaceRoot);
+            Title = LocalizationService.T(Title);
             _traySurfaceVisual = ElementCompositionPreview.GetElementVisual(TraySurface);
             _trayContentVisual = ElementCompositionPreview.GetElementVisual(TrayContentRoot);
             _collapsedHandleVisual = ElementCompositionPreview.GetElementVisual(CollapsedHandlePill);
@@ -1976,7 +1978,7 @@ namespace TrayDrop.Views
 
         private void ShowUserMessage(string message, InfoBarSeverity severity)
         {
-            OperationInfoBar.Message = message;
+            OperationInfoBar.Message = LocalizationService.T(message);
             OperationInfoBar.Severity = severity;
             OperationInfoBar.IsOpen = true;
         }
@@ -1985,8 +1987,8 @@ namespace TrayDrop.Views
         {
             EmptyStateContainer.Visibility = Visibility.Visible;
             ItemsContainer.Visibility = Visibility.Collapsed;
-            StateTitle.Text = "松开放入 TrayDrop";
-            StateSubtitle.Text = "支持文件和文件夹";
+            StateTitle.Text = LocalizationService.T("松开放入 TrayDrop");
+            StateSubtitle.Text = LocalizationService.T("支持文件和文件夹");
             StateLogoImage.Visibility = Visibility.Collapsed;
             StateIcon.Visibility = Visibility.Visible;
             StateIcon.Glyph = "\uE898";
@@ -1996,7 +1998,7 @@ namespace TrayDrop.Views
 
         private void ShowDropReceivedState()
         {
-            StateTitle.Text = "已暂存到 TrayDrop";
+            StateTitle.Text = LocalizationService.T("已暂存到 TrayDrop");
             StateSubtitle.Text = string.Empty;
             StateLogoImage.Visibility = Visibility.Collapsed;
             StateIcon.Visibility = Visibility.Visible;
@@ -2021,7 +2023,7 @@ namespace TrayDrop.Views
             ApplyInternalReorderAvailability(canReorder && _isReorderArmed);
             ToolTipService.SetToolTip(
                 TrayItemsList,
-                canReorder ? null : "筛选或搜索时暂不支持拖拽排序");
+                canReorder ? null : LocalizationService.T("筛选或搜索时暂不支持拖拽排序"));
 
             EmptyStateContainer.Visibility = hasVisibleItems ? Visibility.Collapsed : Visibility.Visible;
             ItemsContainer.Visibility = hasVisibleItems ? Visibility.Visible : Visibility.Collapsed;
@@ -2037,8 +2039,8 @@ namespace TrayDrop.Views
 
             if (!hasItems)
             {
-                StateTitle.Text = "无内容";
-                StateSubtitle.Text = "将文件拖拽至此处以暂存至 TrayDrop";
+                StateTitle.Text = LocalizationService.T("无内容");
+                StateSubtitle.Text = LocalizationService.T("将文件拖拽至此处以暂存至 TrayDrop");
                 StateLogoImage.Visibility = Visibility.Visible;
                 StateIcon.Visibility = Visibility.Collapsed;
                 return;
@@ -2046,8 +2048,8 @@ namespace TrayDrop.Views
 
             if (!hasVisibleItems && hasSearch)
             {
-                StateTitle.Text = "未找到匹配内容";
-                StateSubtitle.Text = hasFilter ? "当前筛选和搜索没有交集" : "换个关键词试试";
+                StateTitle.Text = LocalizationService.T("未找到匹配内容");
+                StateSubtitle.Text = hasFilter ? LocalizationService.T("当前筛选和搜索没有交集") : LocalizationService.T("换个关键词试试");
                 StateLogoImage.Visibility = Visibility.Collapsed;
                 StateIcon.Visibility = Visibility.Visible;
                 StateIcon.Glyph = "\uE721";
@@ -2056,8 +2058,8 @@ namespace TrayDrop.Views
 
             if (!hasVisibleItems && hasFilter)
             {
-                StateTitle.Text = "当前筛选无内容";
-                StateSubtitle.Text = "清除筛选可查看全部文件";
+                StateTitle.Text = LocalizationService.T("当前筛选无内容");
+                StateSubtitle.Text = LocalizationService.T("清除筛选可查看全部文件");
                 StateLogoImage.Visibility = Visibility.Collapsed;
                 StateIcon.Visibility = Visibility.Visible;
                 StateIcon.Glyph = "\uE71C";
@@ -2084,7 +2086,7 @@ namespace TrayDrop.Views
             NormalizeCustomOrder();
             UpdateItemsView();
             await SaveTrayItemsAsync();
-            ShowUserMessage($"已从托盘删除 {selectedItems.Count} 个项目", InfoBarSeverity.Success);
+            ShowUserMessage(LocalizationService.F("已从托盘删除 {0} 个项目", selectedItems.Count), InfoBarSeverity.Success);
         }
 
         private async void OnPreviewItemClicked(object sender, RoutedEventArgs e)
@@ -2138,7 +2140,7 @@ namespace TrayDrop.Views
             }
             catch
             {
-                await ShowPreviewAsync(item, "无法打开此文件");
+            await ShowPreviewAsync(item, LocalizationService.T("无法打开此文件"));
             }
         }
 
@@ -2175,7 +2177,7 @@ namespace TrayDrop.Views
                 if (existingParent is not null)
                 {
                     Process.Start(new ProcessStartInfo(existingParent) { UseShellExecute = true });
-                    await ShowPreviewAsync(item, "源项目不可用，已打开最近的现有文件夹");
+            await ShowPreviewAsync(item, LocalizationService.T("源项目不可用，已打开最近的现有文件夹"));
                 }
                 else
                 {
@@ -2184,7 +2186,7 @@ namespace TrayDrop.Views
             }
             catch
             {
-                await ShowPreviewAsync(item, "无法打开所在位置");
+            await ShowPreviewAsync(item, LocalizationService.T("无法打开所在位置"));
             }
         }
 
@@ -2206,9 +2208,9 @@ namespace TrayDrop.Views
             _previewItemId = item.Id;
             PreviewPanel.Visibility = Visibility.Visible;
             PreviewTitle.Text = item.DisplayName;
-            PreviewTypeText.Text = $"类型：{(item.IsFolder ? "文件夹" : item.ItemTypeText)}";
-            PreviewPathText.Text = $"路径：{item.SourcePath}";
-            PreviewAddedText.Text = $"加入时间：{item.AddedAt.ToLocalTime():yyyy/M/d HH:mm}";
+            PreviewTypeText.Text = LocalizationService.F("类型：{0}", item.IsFolder ? LocalizationService.T("文件夹") : item.ItemTypeText);
+            PreviewPathText.Text = LocalizationService.F("路径：{0}", item.SourcePath);
+            PreviewAddedText.Text = LocalizationService.F("加入时间：{0}", item.AddedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
             PreviewImage.Source = null;
             PreviewImage.Visibility = Visibility.Collapsed;
             PreviewTextContent.Text = string.Empty;
@@ -2217,7 +2219,7 @@ namespace TrayDrop.Views
             item.IsMissing = !SourceExists(item);
             if (item.IsMissing)
             {
-                PreviewStatusText.Text = statusOverride ?? "源文件已移动或删除";
+            PreviewStatusText.Text = statusOverride ?? LocalizationService.T("源文件已移动或删除");
                 return;
             }
 
@@ -2229,7 +2231,7 @@ namespace TrayDrop.Views
 
             if (item.IsFolder)
             {
-                PreviewStatusText.Text = "文件夹";
+            PreviewStatusText.Text = LocalizationService.T("文件夹");
                 return;
             }
 
@@ -2249,11 +2251,11 @@ namespace TrayDrop.Views
 
                     PreviewImage.Source = bitmap;
                     PreviewImage.Visibility = Visibility.Visible;
-                    PreviewStatusText.Text = "图像预览";
+            PreviewStatusText.Text = LocalizationService.T("图像预览");
                 }
                 catch
                 {
-                    PreviewStatusText.Text = "无法预览此文件";
+            PreviewStatusText.Text = LocalizationService.T("无法预览此文件");
                 }
 
                 return;
@@ -2269,19 +2271,19 @@ namespace TrayDrop.Views
                         return;
                     }
 
-                    PreviewTextContent.Text = truncated ? content + "\n\n…内容已截断" : content;
+            PreviewTextContent.Text = truncated ? content + "\n\n" + LocalizationService.T("…内容已截断") : content;
                     PreviewTextContent.Visibility = Visibility.Visible;
-                    PreviewStatusText.Text = "文本预览";
+            PreviewStatusText.Text = LocalizationService.T("文本预览");
                 }
                 catch
                 {
-                    PreviewStatusText.Text = "无法预览此文件";
+            PreviewStatusText.Text = LocalizationService.T("无法预览此文件");
                 }
 
                 return;
             }
 
-            PreviewStatusText.Text = "暂不支持预览此类型";
+            PreviewStatusText.Text = LocalizationService.T("暂不支持预览此类型");
         }
 
         private static async Task<(string Content, bool Truncated)> ReadTextPreviewAsync(string path)
@@ -2628,8 +2630,8 @@ namespace TrayDrop.Views
             var visibleSelectedCount = _visibleTrayItems.Count(item => item.IsSelected);
             SelectionStatusText.Text = selectedCount > visibleSelectedCount &&
                                        (_filterMode != "All" || HasSearchQuery())
-                ? $"已选择 {selectedCount} 项，其中 {visibleSelectedCount} 项当前可见"
-                : $"已选择 {selectedCount} 项";
+                ? LocalizationService.F("已选择 {0} 项，其中 {1} 项当前可见", selectedCount, visibleSelectedCount)
+                : LocalizationService.F("已选择 {0} 项", selectedCount);
             SelectionStatusChip.Visibility = selectedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var hasFilter = _filterMode != "All";
@@ -2815,14 +2817,14 @@ namespace TrayDrop.Views
 
         private void UpdateFilterStatus()
         {
-            FilterStatusText.Text = $"当前筛选：{GetFilterDisplayName(_filterMode)}";
+            FilterStatusText.Text = LocalizationService.F("当前筛选：{0}", GetFilterDisplayName(_filterMode));
         }
 
         private void UpdateSearchStatus()
         {
             if (HasSearchQuery())
             {
-                SearchStatusText.Text = $"搜索：\"{_searchQuery}\"";
+                SearchStatusText.Text = LocalizationService.F("搜索：\"{0}\"", _searchQuery);
             }
         }
 
@@ -2962,14 +2964,14 @@ namespace TrayDrop.Views
         {
             return filter switch
             {
-                "Image" => "图片",
+                "Image" => LocalizationService.T("图片"),
                 "Pdf" => "PDF",
-                "Document" => "文档",
-                "Audio" => "音频",
-                "Video" => "视频",
-                "Folder" => "文件夹",
-                "Other" => "其他",
-                _ => "全部文件"
+                "Document" => LocalizationService.T("文档"),
+                "Audio" => LocalizationService.T("音频"),
+                "Video" => LocalizationService.T("视频"),
+                "Folder" => LocalizationService.T("文件夹"),
+                "Other" => LocalizationService.T("其他"),
+                _ => LocalizationService.T("全部文件")
             };
         }
 
@@ -2977,30 +2979,12 @@ namespace TrayDrop.Views
         {
             if (category.StartsWith("Extension:", StringComparison.Ordinal))
             {
-                return $"{category["Extension:".Length..].TrimStart('.').ToUpperInvariant()} 文件";
+                return LocalizationService.F("{0} 文件", category["Extension:".Length..].TrimStart('.').ToUpperInvariant());
             }
 
             return category switch
             {
-                "Image" => "图片类",
-                "Pdf" => "PDF 文档",
-                "Document" => "文档类",
-                "Spreadsheet" => "表格类",
-                "Presentation" => "演示文稿",
-                "Archive" => "压缩包",
-                "DiskImage" => "镜像文件",
-                "Application" => "Windows 应用程序",
-                "MobileApp" => "移动应用安装包",
-                "Code" => "代码与配置文件",
-                "Database" => "数据库文件",
-                "Font" => "字体文件",
-                "Design" => "设计与三维文件",
-                "Ebook" => "电子书",
-                "Audio" => "音频类",
-                "Video" => "视频类",
-                "Folder" => "文件夹",
-                "NoExtension" => "无扩展名文件",
-                _ => "其他文件"
+                "Image" => LocalizationService.T("图片类"), "Pdf" => LocalizationService.T("PDF 文档"), "Document" => LocalizationService.T("文档类"), "Spreadsheet" => LocalizationService.T("表格类"), "Presentation" => LocalizationService.T("演示文稿"), "Archive" => LocalizationService.T("压缩包"), "DiskImage" => LocalizationService.T("镜像文件"), "Application" => LocalizationService.T("Windows 应用程序"), "MobileApp" => LocalizationService.T("移动应用安装包"), "Code" => LocalizationService.T("代码与配置文件"), "Database" => LocalizationService.T("数据库文件"), "Font" => LocalizationService.T("字体文件"), "Design" => LocalizationService.T("设计与三维文件"), "Ebook" => LocalizationService.T("电子书"), "Audio" => LocalizationService.T("音频类"), "Video" => LocalizationService.T("视频类"), "Folder" => LocalizationService.T("文件夹"), "NoExtension" => LocalizationService.T("无扩展名文件"), _ => LocalizationService.T("其他文件")
             };
         }
 
@@ -3074,7 +3058,7 @@ namespace TrayDrop.Views
                 MarkAppClipboardWrite(storageItems.Select(item => item.Path));
                 Clipboard.SetContent(dataPackage);
                 Clipboard.Flush();
-                ShowUserMessage($"已复制 {storageItems.Count} 个项目", InfoBarSeverity.Success);
+            ShowUserMessage(LocalizationService.F("已复制 {0} 个项目", storageItems.Count), InfoBarSeverity.Success);
             }
             catch
             {
@@ -3088,7 +3072,7 @@ namespace TrayDrop.Views
             {
                 SuggestedFileName = $"TrayDrop-{DateTime.Now:yyyyMMdd-HHmmss}"
             };
-            picker.FileTypeChoices.Add("ZIP 压缩包", new List<string> { ".zip" });
+            picker.FileTypeChoices.Add(LocalizationService.T("ZIP 压缩包"), new List<string> { ".zip" });
             InitializeWithWindow.Initialize(picker, _windowHandle);
             var targetFile = await picker.PickSaveFileAsync();
             if (targetFile is null)
@@ -3132,7 +3116,7 @@ namespace TrayDrop.Views
             {
                 var destination = GetUniqueDirectoryPath(
                     parentFolder.Path,
-                    $"TrayDrop 导出 {DateTime.Now:yyyyMMdd-HHmmss}");
+                LocalizationService.F("TrayDrop 导出 {0}", DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
                 Directory.CreateDirectory(destination);
                 var usedRootNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var item in _trayItems.Where(SourceExists))
@@ -3143,7 +3127,7 @@ namespace TrayDrop.Views
                     CopyPathToDirectory(item.SourcePath, Path.Combine(destination, rootName), destination);
                 }
 
-                ShowUserMessage($"已导出到 {destination}", InfoBarSeverity.Success);
+            ShowUserMessage(LocalizationService.F("已导出到 {0}", destination), InfoBarSeverity.Success);
             }
             catch
             {
@@ -3153,7 +3137,7 @@ namespace TrayDrop.Views
 
         private static string GetUniqueExportName(string requestedName, ISet<string> usedNames)
         {
-            var name = string.IsNullOrWhiteSpace(requestedName) ? "项目" : requestedName;
+            var name = string.IsNullOrWhiteSpace(requestedName) ? LocalizationService.T("项目") : requestedName;
             var candidate = name;
             var suffix = 2;
             while (!usedNames.Add(candidate))
@@ -3384,7 +3368,7 @@ namespace TrayDrop.Views
             var clipboardListenerReady = !_settings.MonitorFileClipboard || _clipboardListenerRegistered;
             if (toggleRegistered && copyRegistered && captureRegistered && indexRegistered && clipboardListenerReady)
             {
-                _settingsService.ReportHotkeyStatus("快捷键已启用");
+            _settingsService.ReportHotkeyStatus(LocalizationService.T("快捷键已启用"));
                 return;
             }
 
@@ -3405,8 +3389,8 @@ namespace TrayDrop.Views
             }
             _settingsService.ReportHotkeyStatus(
                 fallbackToggle && fallbackCopy && fallbackCapture && fallbackIndex && clipboardListenerReady
-                    ? "所选快捷键被其他程序占用，当前使用默认快捷键"
-                    : "快捷键被其他程序占用，暂时无法启用");
+                ? LocalizationService.T("所选快捷键被其他程序占用，当前使用默认快捷键")
+                : LocalizationService.T("快捷键被其他程序占用，暂时无法启用"));
         }
 
         private bool TryRegisterHotkey(int id, string modifiers, string key)
@@ -3515,7 +3499,7 @@ namespace TrayDrop.Views
                 var addedCount = await AddStorageItemsToTrayAsync(items);
                 if (addedCount > 0 && !_isSurfaceHidden)
                 {
-                    ShowUserMessage($"已从剪贴板暂存 {addedCount} 个项目", InfoBarSeverity.Success);
+            ShowUserMessage(LocalizationService.F("已从剪贴板暂存 {0} 个项目", addedCount), InfoBarSeverity.Success);
                 }
             }
             catch
@@ -3586,7 +3570,7 @@ namespace TrayDrop.Views
 
             var addedCount = await AddStorageItemsToTrayAsync(storageItems);
             ShowUserMessage(
-                addedCount > 0 ? $"已暂存 {addedCount} 个选中项目" : "选中项目已在托盘中",
+                addedCount > 0 ? LocalizationService.F("已暂存 {0} 个选中项目", addedCount) : LocalizationService.T("选中项目已在托盘中"),
                 addedCount > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Informational);
         }
 
@@ -3683,7 +3667,7 @@ namespace TrayDrop.Views
             var storageItem = await TryGetStorageItemAsync(trayItem);
             if (storageItem is null)
             {
-                ShowUserMessage($"第 {index + 1} 个项目已不可用", InfoBarSeverity.Warning);
+            ShowUserMessage(LocalizationService.F("第 {0} 个项目已不可用", index + 1), InfoBarSeverity.Warning);
                 return;
             }
 
@@ -3695,7 +3679,7 @@ namespace TrayDrop.Views
                 MarkAppClipboardWrite(new[] { storageItem.Path });
                 Clipboard.SetContent(dataPackage);
                 Clipboard.Flush();
-                ShowUserMessage($"已复制第 {index + 1} 个项目", InfoBarSeverity.Success);
+            ShowUserMessage(LocalizationService.F("已复制第 {0} 个项目", index + 1), InfoBarSeverity.Success);
             }
             catch
             {
