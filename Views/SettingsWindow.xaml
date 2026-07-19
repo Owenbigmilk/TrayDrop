@@ -54,7 +54,7 @@
                 <NavigationViewItem Content="自启动" Tag="Startup">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE768;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="更新" Tag="Updates">
+                <NavigationViewItem Content="关于" Tag="About">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -124,8 +124,34 @@
                                 <ComboBox x:Name="CopyAllKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
                             </Grid>
                         </StackPanel>
+                        <StackPanel Spacing="8">
+                            <ToggleSwitch
+                                x:Name="MonitorFileClipboardToggle"
+                                Header="自动将复制到系统剪贴板的文件加入托盘"
+                                OffContent="关闭"
+                                OnContent="开启"
+                                Toggled="OnClipboardMonitorToggled" />
+                            <TextBlock
+                                Text="开启后，使用 Ctrl+C 复制文件时会自动暂存；TrayDrop 自己写入剪贴板的内容会被忽略。"
+                                TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel x:Name="CaptureSelectionHotkeyPanel" Spacing="8">
+                            <TextBlock Text="将文件资源管理器中的选中项目存入托盘" FontWeight="SemiBold" />
+                            <Grid ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="CaptureModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
+                                <ComboBox x:Name="CaptureKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
+                            </Grid>
+                            <TextBlock Text="开启剪贴板监听后，此快捷键会暂停使用。" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="按托盘顺序复制第 1–9 个项目" FontWeight="SemiBold" />
+                            <ComboBox x:Name="CopyByIndexModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
+                            <TextBlock x:Name="CopyByIndexPreviewText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
                         <InfoBar x:Name="HotkeyStatusInfoBar" IsOpen="True" IsClosable="False" Severity="Informational" />
-                        <TextBlock Text="默认：Ctrl+Alt+T 显示/隐藏，Ctrl+Alt+C 复制全部。若组合被其他程序占用，TrayDrop 会继续使用默认组合。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="默认：Ctrl+Alt+T 显示/隐藏，Ctrl+Alt+C 复制全部，Ctrl+Alt+S 暂存选中项目，Ctrl+Alt+数字复制对应项目。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </ScrollViewer>
 
@@ -137,17 +163,21 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <ScrollViewer x:Name="UpdatesPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer x:Name="AboutPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="20">
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="更新" FontSize="26" FontWeight="SemiBold" />
-                            <TextBlock Text="通过 Microsoft Store 获取正式版本和后续更新" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel HorizontalAlignment="Center" Spacing="8">
+                            <Image
+                                Width="96"
+                                Height="96"
+                                Source="ms-appx:///Assets/TrayDropLogo.png"
+                                Stretch="Uniform" />
+                            <TextBlock Text="TrayDrop 暂寄" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="AppVersionText" HorizontalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
-                        <Button Content="在 Microsoft Store 中查看 TrayDrop" HorizontalAlignment="Left" Click="OnOpenStoreClicked" />
-                        <StackPanel Spacing="4">
-                            <TextBlock Text="关于" FontSize="18" FontWeight="SemiBold" />
-                            <TextBlock Text="TrayDrop 暂寄" />
-                            <TextBlock Text="作者 Junwei Wen" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="更新" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock Text="通过 Microsoft Store 获取正式版本和后续更新。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <Button Content="去 Microsoft Store 更新" HorizontalAlignment="Left" Click="OnOpenStoreClicked" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

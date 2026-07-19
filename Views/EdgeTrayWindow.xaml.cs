@@ -75,8 +75,11 @@ namespace TrayDrop.Views
         private const int WmEnterSizeMove = 0x0231;
         private const int WmExitSizeMove = 0x0232;
         private const int WmHotkey = 0x0312;
+        private const int WmClipboardUpdate = 0x031D;
         private const int ToggleHotkeyId = 0x5101;
         private const int CopyAllHotkeyId = 0x5102;
+        private const int CaptureSelectionHotkeyId = 0x5103;
+        private const int CopyByIndexHotkeyBaseId = 0x5110;
         private const uint ModAlt = 0x0001;
         private const uint ModControl = 0x0002;
         private const uint ModShift = 0x0004;
@@ -132,10 +135,15 @@ namespace TrayDrop.Views
         private bool _isVerticalResizeInProgress;
         private bool _isUserResizing;
         private bool _isApplyingResizeSettings;
-        private bool _isSettingsOpen;
         private bool _isSearchActive;
         private bool _itemsLoadStarted;
+        private Task? _itemsLoadTask;
         private bool _isSurfaceHidden;
+        private bool _clipboardListenerRegistered;
+        private bool _isProcessingClipboardUpdate;
+        private bool _clipboardUpdatePending;
+        private DateTimeOffset _ignoreClipboardUntil;
+        private HashSet<string>? _lastAppClipboardPaths;
         private bool _verticalResizeFromTop;
         private int _verticalResizeStartPointerY;
         private RectInt32 _initialResizeBounds;
@@ -198,6 +206,7 @@ namespace TrayDrop.Views
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
             _appWindow.Changed += OnAppWindowChanged;
+            SystemBackdrop = new DesktopAcrylicBackdrop();
             WindowIconService.Apply(_appWindow);
             ApplySystemTheme();
             _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
@@ -216,6 +225,8 @@ namespace TrayDrop.Views
                 CancelBoundsAnimation();
                 UnregisterHotKey(_windowHandle, ToggleHotkeyId);
                 UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
+                UnregisterConfiguredActionHotkeys();
+                UpdateClipboardListener(enable: false);
                 _appWindow.Changed -= OnAppWindowChanged;
                 _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
                 _settingsService.SettingsChanged -= OnSettingsChanged;
@@ -281,11 +292,7 @@ namespace TrayDrop.Views
             var background = _uiSettings.GetColorValue(UIColorType.Background);
             _isDarkTheme = background.R < 128 && background.G < 128 && background.B < 128;
             SurfaceRoot.RequestedTheme = _isDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
-            SurfaceRoot.Background = _surfaceState is SurfaceState.Expanding or SurfaceState.Collapsing
-                ? GetSurfaceFillBrush()
-                : _isExpanded
-                    ? GetSurfaceFillBrush()
-                    : new SolidColorBrush(GetCollapsedHandleColor());
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             ApplyTitleBarTheme();
         }
 
@@ -324,7 +331,7 @@ namespace TrayDrop.Views
             if (!_itemsLoadStarted)
             {
                 _itemsLoadStarted = true;
-                _ = RestoreTrayItemsAsync();
+                _itemsLoadTask = RestoreTrayItemsAsync();
             }
             if (!_hasAppliedPostActivationBounds)
             {
@@ -366,7 +373,7 @@ namespace TrayDrop.Views
 
         public void Expand()
         {
-            if (_isSettingsOpen || _isDockDragging)
+            if (_isDockDragging)
             {
                 return;
             }
@@ -436,17 +443,8 @@ namespace TrayDrop.Views
 
         public void SetSettingsOpen(bool isOpen)
         {
-            _isSettingsOpen = isOpen;
-            if (isOpen)
-            {
-                CancelDockDrag(restoreOriginalDock: true);
-                _surfaceState = SurfaceState.SettingsOpen;
-                CollapseImmediately();
-            }
-            else if (_surfaceState == SurfaceState.SettingsOpen)
-            {
-                ApplyCollapsedStateImmediately();
-            }
+            // Settings is intentionally non-modal: the edge tray remains usable
+            // while the settings window is open.
         }
 
         private void BeginExpandAnimation()
@@ -467,7 +465,7 @@ namespace TrayDrop.Views
             var startScale = GetMorphScale(_morphCollapsedBounds, _morphExpandedBounds);
             var startTranslation = GetMorphTranslation(_morphCollapsedBounds, _morphExpandedBounds);
 
-            SurfaceRoot.Background = GetSurfaceFillBrush();
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             _isExpanded = true;
             ApplyMorphWindowRegion(GetCollapsedMorphLocalBounds(), CollapsedHandleCornerRadius);
             ApplyWindowChromeForMorph();
@@ -513,7 +511,7 @@ namespace TrayDrop.Views
             var targetScale = GetMorphScale(_morphCollapsedBounds, _morphExpandedBounds);
             var targetTranslation = GetMorphTranslation(_morphCollapsedBounds, _morphExpandedBounds);
 
-            SurfaceRoot.Background = GetSurfaceFillBrush();
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             ApplyMorphWindowRegion(GetExpandedMorphLocalBounds(), TraySurface.CornerRadius.TopLeft);
             ApplyWindowChromeForMorph();
             ResetExpandedContentVisualState();
@@ -570,7 +568,7 @@ namespace TrayDrop.Views
             _appWindow.MoveAndResize(_morphCollapsedBounds);
             ApplyHandleVisualSettings();
             CollapsedHandlePill.CornerRadius = GetCollapsedHandleCornerRadius();
-            SurfaceRoot.Background = new SolidColorBrush(GetCollapsedHandleColor());
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             ApplyCollapsedWindowRegion();
             CancelActiveMorphAnimation();
             ResetExpandedContentVisualState();
@@ -802,14 +800,28 @@ namespace TrayDrop.Views
         {
             return _isDarkTheme
                 ? ColorHelper.FromArgb(255, 52, 52, 52)
-                : ColorHelper.FromArgb(255, 133, 133, 133);
+                : ColorHelper.FromArgb(255, 228, 234, 243);
         }
 
         private Windows.UI.Color GetCollapsedHandleStrokeColor()
         {
             return _isDarkTheme
                 ? ColorHelper.FromArgb(255, 70, 70, 70)
-                : ColorHelper.FromArgb(255, 149, 149, 149);
+                : ColorHelper.FromArgb(255, 199, 207, 219);
+        }
+
+        private Windows.UI.Color GetCollapsedHandleOverlayColor()
+        {
+            return _isDarkTheme
+                ? ColorHelper.FromArgb(92, 52, 52, 52)
+                : ColorHelper.FromArgb(74, 247, 249, 252);
+        }
+
+        private Windows.UI.Color GetCollapsedHandleGlyphColor()
+        {
+            return _isDarkTheme
+                ? ColorHelper.FromArgb(255, 247, 247, 247)
+                : ColorHelper.FromArgb(255, 61, 70, 82);
         }
 
         private Brush GetSurfaceFillBrush()
@@ -833,10 +845,9 @@ namespace TrayDrop.Views
             CollapsedHandlePill.Height = _settings.IndicatorSide == "Top"
                 ? GetCollapsedPillThickness()
                 : GetCollapsedPillLength();
-            CollapsedHandlePill.Background = new SolidColorBrush(GetCollapsedHandleColor());
+            CollapsedHandlePill.Background = new SolidColorBrush(GetCollapsedHandleOverlayColor());
             CollapsedHandlePill.BorderBrush = new SolidColorBrush(GetCollapsedHandleStrokeColor());
-            CollapsedHandleIcon.Foreground = new SolidColorBrush(
-                ColorHelper.FromArgb(255, 247, 247, 247));
+            CollapsedHandleIcon.Foreground = new SolidColorBrush(GetCollapsedHandleGlyphColor());
             CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
             CollapsedHandlePill.HorizontalAlignment = _settings.IndicatorSide == "Left"
                 ? HorizontalAlignment.Left
@@ -870,7 +881,7 @@ namespace TrayDrop.Views
             ApplyHandleVisualSettings();
             ResetExpandedContentVisualState();
 
-            SurfaceRoot.Background = new SolidColorBrush(GetCollapsedHandleColor());
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             SurfaceRoot.Opacity = 1;
             TraySurface.Opacity = 0;
             TraySurface.Visibility = Visibility.Collapsed;
@@ -902,7 +913,7 @@ namespace TrayDrop.Views
             }
             ApplyExpandedWindowRegion();
             ResetExpandedContentVisualState();
-            SurfaceRoot.Background = GetSurfaceFillBrush();
+            SurfaceRoot.Background = new SolidColorBrush(Colors.Transparent);
             SurfaceRoot.Opacity = 1;
             TraySurface.Visibility = Visibility.Visible;
             TraySurface.Opacity = 1;
@@ -1753,7 +1764,7 @@ namespace TrayDrop.Views
 
         private void OnExternalDragEnter(object sender, DragEventArgs e)
         {
-            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isDockDragging)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 e.Handled = true;
@@ -1783,7 +1794,7 @@ namespace TrayDrop.Views
 
         private void OnExternalDragOver(object sender, DragEventArgs e)
         {
-            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isSettingsOpen || _isDockDragging)
+            if (_isDraggingItemsOut || _isInternalReorderInProgress || _isDockDragging)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 e.Handled = true;
@@ -1843,40 +1854,10 @@ namespace TrayDrop.Views
             try
             {
                 var storageItems = await e.DataView.GetStorageItemsAsync();
-                var addedCount = 0;
-
-                foreach (var storageItem in storageItems)
-                {
-                    var sourcePath = storageItem.Path;
-                    if (string.IsNullOrWhiteSpace(sourcePath) ||
-                        _trayItems.Any(item => string.Equals(item.SourcePath, sourcePath, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        continue;
-                    }
-
-                    var isFolder = storageItem is StorageFolder;
-                    var trayItem = new TrayItem
-                    {
-                        DisplayName = storageItem.Name,
-                        SourcePath = sourcePath,
-                        IsFolder = isFolder,
-                        ItemTypeText = isFolder ? "文件夹" : "文件",
-                        IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
-                        AddedAt = DateTimeOffset.Now,
-                        CustomOrderIndex = _trayItems.Count,
-                        IsMissing = false
-                    };
-                    trayItem.PropertyChanged += OnTrayItemPropertyChanged;
-                    _trayItems.Add(trayItem);
-                    _ = LoadThumbnailAsync(trayItem);
-                    addedCount++;
-                }
-
-                UpdateItemsView();
+                var addedCount = await AddStorageItemsToTrayAsync(storageItems);
 
                 if (addedCount > 0)
                 {
-                    await SaveTrayItemsAsync();
                     ShowDropReceivedState();
                 }
                 else
@@ -1889,6 +1870,48 @@ namespace TrayDrop.Views
                 ShowNormalState();
                 ShowUserMessage("无法暂存这些项目", InfoBarSeverity.Error);
             }
+        }
+
+        private async Task<int> AddStorageItemsToTrayAsync(IEnumerable<IStorageItem> storageItems)
+        {
+            var addedCount = 0;
+            foreach (var storageItem in storageItems)
+            {
+                var sourcePath = storageItem.Path;
+                if (string.IsNullOrWhiteSpace(sourcePath) ||
+                    _trayItems.Any(item => string.Equals(
+                        item.SourcePath,
+                        sourcePath,
+                        StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var isFolder = storageItem is StorageFolder;
+                var trayItem = new TrayItem
+                {
+                    DisplayName = storageItem.Name,
+                    SourcePath = sourcePath,
+                    IsFolder = isFolder,
+                    ItemTypeText = isFolder ? "文件夹" : "文件",
+                    IconGlyph = isFolder ? "\uE8B7" : GetFileGlyph(sourcePath),
+                    AddedAt = DateTimeOffset.Now,
+                    CustomOrderIndex = _trayItems.Count,
+                    IsMissing = false
+                };
+                trayItem.PropertyChanged += OnTrayItemPropertyChanged;
+                _trayItems.Add(trayItem);
+                _ = LoadThumbnailAsync(trayItem);
+                addedCount++;
+            }
+
+            if (addedCount > 0)
+            {
+                UpdateItemsView();
+                await SaveTrayItemsAsync();
+            }
+
+            return addedCount;
         }
 
         private static string GetFileGlyph(string path)
@@ -2352,7 +2375,7 @@ namespace TrayDrop.Views
 
         private async void OnTrayItemDragOutStarting(UIElement sender, DragStartingEventArgs args)
         {
-            if (_isInternalReorderInProgress || _isDockDragging || _isSettingsOpen ||
+            if (_isInternalReorderInProgress || _isDockDragging ||
                 sender is not FrameworkElement { DataContext: TrayItem draggedItem })
             {
                 args.Cancel = true;
@@ -2486,7 +2509,7 @@ namespace TrayDrop.Views
         private void OnReorderHandlePointerPressed(object sender, PointerRoutedEventArgs e)
         {
             if (!_canUseInternalReorder || _isDraggingItemsOut || _isExternalDragActive ||
-                _isDockDragging || _isSettingsOpen)
+                _isDockDragging)
             {
                 return;
             }
@@ -2887,6 +2910,7 @@ namespace TrayDrop.Views
 
         private async Task CopyAllItemsToClipboardAsync()
         {
+            if (_itemsLoadTask is not null) await _itemsLoadTask;
             var storageItems = new List<IStorageItem>();
             foreach (var item in _trayItems.Where(SourceExists))
             {
@@ -2912,6 +2936,8 @@ namespace TrayDrop.Views
             {
                 var dataPackage = new DataPackage();
                 dataPackage.SetStorageItems(storageItems, readOnly: false);
+                dataPackage.RequestedOperation = DataPackageOperation.Copy;
+                MarkAppClipboardWrite(storageItems.Select(item => item.Path));
                 Clipboard.SetContent(dataPackage);
                 Clipboard.Flush();
                 ShowUserMessage($"已复制 {storageItems.Count} 个项目", InfoBarSeverity.Success);
@@ -3138,6 +3164,25 @@ namespace TrayDrop.Views
                     DispatcherQueue.TryEnqueue(async () => await CopyAllItemsToClipboardAsync());
                     return 0;
                 }
+
+                if ((int)wParam == CaptureSelectionHotkeyId)
+                {
+                    DispatcherQueue.TryEnqueue(async () => await CaptureExplorerSelectionAsync());
+                    return 0;
+                }
+
+                var itemIndex = (int)wParam - CopyByIndexHotkeyBaseId;
+                if (itemIndex is >= 0 and < 9)
+                {
+                    DispatcherQueue.TryEnqueue(async () => await CopyTrayItemByIndexAsync(itemIndex));
+                    return 0;
+                }
+            }
+
+            if (message == WmClipboardUpdate && _settings.MonitorFileClipboard)
+            {
+                DispatcherQueue.TryEnqueue(async () => await ProcessClipboardFilesAsync());
+                return 0;
             }
 
             if (message == WmNcHitTest && !_isExpanded)
@@ -3178,6 +3223,8 @@ namespace TrayDrop.Views
         {
             UnregisterHotKey(_windowHandle, ToggleHotkeyId);
             UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
+            UnregisterConfiguredActionHotkeys();
+            UpdateClipboardListener(_settings.MonitorFileClipboard);
 
             var toggleRegistered = TryRegisterHotkey(
                 ToggleHotkeyId,
@@ -3187,8 +3234,21 @@ namespace TrayDrop.Views
                 CopyAllHotkeyId,
                 _settings.CopyAllHotkeyModifiers,
                 _settings.CopyAllHotkeyKey);
+            var captureRegistered = _settings.MonitorFileClipboard || TryRegisterHotkey(
+                CaptureSelectionHotkeyId,
+                _settings.CaptureSelectionHotkeyModifiers,
+                _settings.CaptureSelectionHotkeyKey);
+            var indexRegistered = true;
+            for (var index = 1; index <= 9; index++)
+            {
+                indexRegistered &= TryRegisterHotkey(
+                    CopyByIndexHotkeyBaseId + index - 1,
+                    _settings.CopyByIndexHotkeyModifiers,
+                    index.ToString(CultureInfo.InvariantCulture));
+            }
 
-            if (toggleRegistered && copyRegistered)
+            var clipboardListenerReady = !_settings.MonitorFileClipboard || _clipboardListenerRegistered;
+            if (toggleRegistered && copyRegistered && captureRegistered && indexRegistered && clipboardListenerReady)
             {
                 _settingsService.ReportHotkeyStatus("快捷键已启用");
                 return;
@@ -3196,10 +3256,21 @@ namespace TrayDrop.Views
 
             UnregisterHotKey(_windowHandle, ToggleHotkeyId);
             UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
+            UnregisterConfiguredActionHotkeys();
             var fallbackToggle = TryRegisterHotkey(ToggleHotkeyId, "Ctrl+Alt", "T");
             var fallbackCopy = TryRegisterHotkey(CopyAllHotkeyId, "Ctrl+Alt", "C");
+            var fallbackCapture = _settings.MonitorFileClipboard ||
+                                  TryRegisterHotkey(CaptureSelectionHotkeyId, "Ctrl+Alt", "S");
+            var fallbackIndex = true;
+            for (var index = 1; index <= 9; index++)
+            {
+                fallbackIndex &= TryRegisterHotkey(
+                    CopyByIndexHotkeyBaseId + index - 1,
+                    "Ctrl+Alt",
+                    index.ToString(CultureInfo.InvariantCulture));
+            }
             _settingsService.ReportHotkeyStatus(
-                fallbackToggle && fallbackCopy
+                fallbackToggle && fallbackCopy && fallbackCapture && fallbackIndex && clipboardListenerReady
                     ? "所选快捷键被其他程序占用，当前使用默认快捷键"
                     : "快捷键被其他程序占用，暂时无法启用");
         }
@@ -3216,6 +3287,10 @@ namespace TrayDrop.Views
             {
                 virtualKey = key[0];
             }
+            else if (key.Length == 1 && key[0] is >= '0' and <= '9')
+            {
+                virtualKey = key[0];
+            }
             else if (key.StartsWith('F') && int.TryParse(key[1..], out var functionKey) &&
                      functionKey is >= 1 and <= 12)
             {
@@ -3227,6 +3302,28 @@ namespace TrayDrop.Views
             }
 
             return RegisterHotKey(_windowHandle, id, modifierFlags, virtualKey);
+        }
+
+        private void UnregisterConfiguredActionHotkeys()
+        {
+            UnregisterHotKey(_windowHandle, CaptureSelectionHotkeyId);
+            for (var index = 0; index < 9; index++)
+            {
+                UnregisterHotKey(_windowHandle, CopyByIndexHotkeyBaseId + index);
+            }
+        }
+
+        private void UpdateClipboardListener(bool enable)
+        {
+            if (enable && !_clipboardListenerRegistered)
+            {
+                _clipboardListenerRegistered = AddClipboardFormatListener(_windowHandle);
+            }
+            else if (!enable && _clipboardListenerRegistered)
+            {
+                RemoveClipboardFormatListener(_windowHandle);
+                _clipboardListenerRegistered = false;
+            }
         }
 
         private void ToggleSurfaceVisibility()
@@ -3245,6 +3342,225 @@ namespace TrayDrop.Views
             ApplyCollapsedStateImmediately();
             _isSurfaceHidden = true;
             ShowWindow(_windowHandle, ShowWindowHide);
+        }
+
+        private async Task ProcessClipboardFilesAsync()
+        {
+            if (_isProcessingClipboardUpdate)
+            {
+                _clipboardUpdatePending = true;
+                return;
+            }
+
+            _isProcessingClipboardUpdate = true;
+            try
+            {
+                if (_itemsLoadTask is not null) await _itemsLoadTask;
+                var content = Clipboard.GetContent();
+                if (!content.Contains(StandardDataFormats.StorageItems))
+                {
+                    return;
+                }
+
+                var items = await content.GetStorageItemsAsync();
+                var paths = items
+                    .Select(item => item.Path)
+                    .Where(path => !string.IsNullOrWhiteSpace(path))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (ShouldIgnoreClipboardPaths(paths))
+                {
+                    return;
+                }
+
+                var addedCount = await AddStorageItemsToTrayAsync(items);
+                if (addedCount > 0 && !_isSurfaceHidden)
+                {
+                    ShowUserMessage($"已从剪贴板暂存 {addedCount} 个项目", InfoBarSeverity.Success);
+                }
+            }
+            catch
+            {
+                // Clipboard ownership can change while it is being read. The next
+                // clipboard notification will retry naturally.
+            }
+            finally
+            {
+                _isProcessingClipboardUpdate = false;
+                if (_clipboardUpdatePending)
+                {
+                    _clipboardUpdatePending = false;
+                    DispatcherQueue.TryEnqueue(async () => await ProcessClipboardFilesAsync());
+                }
+            }
+        }
+
+        private void MarkAppClipboardWrite(IEnumerable<string> paths)
+        {
+            _lastAppClipboardPaths = paths
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _ignoreClipboardUntil = DateTimeOffset.UtcNow.AddSeconds(2);
+        }
+
+        private bool ShouldIgnoreClipboardPaths(ISet<string> paths)
+        {
+            if (_lastAppClipboardPaths is null || DateTimeOffset.UtcNow > _ignoreClipboardUntil)
+            {
+                _lastAppClipboardPaths = null;
+                return false;
+            }
+
+            var matchesAppWrite = _lastAppClipboardPaths.SetEquals(paths);
+            if (matchesAppWrite)
+            {
+                _lastAppClipboardPaths = null;
+            }
+
+            return matchesAppWrite;
+        }
+
+        private async Task CaptureExplorerSelectionAsync()
+        {
+            if (_itemsLoadTask is not null) await _itemsLoadTask;
+            var selectedPaths = GetSelectedExplorerPaths();
+            if (selectedPaths.Count == 0)
+            {
+                ShowUserMessage("未找到文件资源管理器中的选中文件", InfoBarSeverity.Warning);
+                return;
+            }
+
+            var storageItems = new List<IStorageItem>();
+            foreach (var path in selectedPaths)
+            {
+                try
+                {
+                    storageItems.Add(Directory.Exists(path)
+                        ? await StorageFolder.GetFolderFromPathAsync(path)
+                        : await StorageFile.GetFileFromPathAsync(path));
+                }
+                catch
+                {
+                    // Continue with the remaining Explorer selection.
+                }
+            }
+
+            var addedCount = await AddStorageItemsToTrayAsync(storageItems);
+            ShowUserMessage(
+                addedCount > 0 ? $"已暂存 {addedCount} 个选中项目" : "选中项目已在托盘中",
+                addedCount > 0 ? InfoBarSeverity.Success : InfoBarSeverity.Informational);
+        }
+
+        private static IReadOnlyList<string> GetSelectedExplorerPaths()
+        {
+            var result = new List<string>();
+            object? shell = null;
+            object? windows = null;
+            try
+            {
+                var shellType = Type.GetTypeFromProgID("Shell.Application");
+                if (shellType is null || Activator.CreateInstance(shellType) is not object shellInstance)
+                {
+                    return result;
+                }
+
+                shell = shellInstance;
+                windows = ((dynamic)shell).Windows();
+                var foregroundWindow = GetForegroundWindow();
+                var count = (int)((dynamic)windows).Count;
+                for (var index = 0; index < count; index++)
+                {
+                    object? shellWindow = null;
+                    object? selectedItems = null;
+                    try
+                    {
+                        shellWindow = ((dynamic)windows).Item(index);
+                        if (shellWindow is null ||
+                            new nint(Convert.ToInt64(((dynamic)shellWindow).HWND)) != foregroundWindow)
+                        {
+                            continue;
+                        }
+
+                        selectedItems = ((dynamic)shellWindow).Document.SelectedItems();
+                        var selectedCount = (int)((dynamic)selectedItems).Count;
+                        for (var selectedIndex = 0; selectedIndex < selectedCount; selectedIndex++)
+                        {
+                            object? selectedItem = null;
+                            try
+                            {
+                                selectedItem = ((dynamic)selectedItems).Item(selectedIndex);
+                                var path = Convert.ToString(((dynamic)selectedItem).Path);
+                                if (!string.IsNullOrWhiteSpace(path)) result.Add(path);
+                            }
+                            finally
+                            {
+                                ReleaseComObject(selectedItem);
+                            }
+                        }
+
+                        break;
+                    }
+                    catch
+                    {
+                        // Some shell windows do not expose a file selection document.
+                    }
+                    finally
+                    {
+                        ReleaseComObject(selectedItems);
+                        ReleaseComObject(shellWindow);
+                    }
+                }
+            }
+            catch
+            {
+                // The foreground application is not an Explorer window.
+            }
+            finally
+            {
+                ReleaseComObject(windows);
+                ReleaseComObject(shell);
+            }
+
+            return result;
+        }
+
+        private static void ReleaseComObject(object? value)
+        {
+            if (value is not null && Marshal.IsComObject(value))
+            {
+                Marshal.FinalReleaseComObject(value);
+            }
+        }
+
+        private async Task CopyTrayItemByIndexAsync(int index)
+        {
+            if (_itemsLoadTask is not null) await _itemsLoadTask;
+            if (index < 0 || index >= _visibleTrayItems.Count)
+            {
+                return;
+            }
+
+            var trayItem = _visibleTrayItems[index];
+            var storageItem = await TryGetStorageItemAsync(trayItem);
+            if (storageItem is null)
+            {
+                ShowUserMessage($"第 {index + 1} 个项目已不可用", InfoBarSeverity.Warning);
+                return;
+            }
+
+            try
+            {
+                var dataPackage = new DataPackage();
+                dataPackage.SetStorageItems(new[] { storageItem }, readOnly: false);
+                dataPackage.RequestedOperation = DataPackageOperation.Copy;
+                MarkAppClipboardWrite(new[] { storageItem.Path });
+                Clipboard.SetContent(dataPackage);
+                Clipboard.Flush();
+                ShowUserMessage($"已复制第 {index + 1} 个项目", InfoBarSeverity.Success);
+            }
+            catch
+            {
+                ShowUserMessage("无法复制该项目", InfoBarSeverity.Error);
+            }
         }
 
         private nint HitTestResizeBorder(nint lParam)
@@ -3525,6 +3841,15 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll")]
         private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern nint GetForegroundWindow();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool AddClipboardFormatListener(nint hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool RemoveClipboardFormatListener(nint hWnd);
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool RegisterHotKey(

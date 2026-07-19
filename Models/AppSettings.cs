@@ -27,6 +27,14 @@ namespace TrayDrop.Models
 
         public string CopyAllHotkeyKey { get; set; } = "C";
 
+        public bool MonitorFileClipboard { get; set; }
+
+        public string CaptureSelectionHotkeyModifiers { get; set; } = "Ctrl+Alt";
+
+        public string CaptureSelectionHotkeyKey { get; set; } = "S";
+
+        public string CopyByIndexHotkeyModifiers { get; set; } = "Ctrl+Alt";
+
         public bool HasSeenFirstRunGuide { get; set; }
 
         public int SettingsWindowLeft { get; set; } = -1;
@@ -53,6 +61,10 @@ namespace TrayDrop.Models
                 ToggleHotkeyKey = ToggleHotkeyKey,
                 CopyAllHotkeyModifiers = CopyAllHotkeyModifiers,
                 CopyAllHotkeyKey = CopyAllHotkeyKey,
+                MonitorFileClipboard = MonitorFileClipboard,
+                CaptureSelectionHotkeyModifiers = CaptureSelectionHotkeyModifiers,
+                CaptureSelectionHotkeyKey = CaptureSelectionHotkeyKey,
+                CopyByIndexHotkeyModifiers = CopyByIndexHotkeyModifiers,
                 HasSeenFirstRunGuide = HasSeenFirstRunGuide,
                 SettingsWindowLeft = SettingsWindowLeft,
                 SettingsWindowTop = SettingsWindowTop,

@@ -18,27 +18,15 @@
                 <ResourceDictionary.ThemeDictionaries>
                     <ResourceDictionary x:Key="Light">
                         <SolidColorBrush x:Key="TraySurfaceFillBrush" Color="#F7F7F7" />
-                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#858585" />
-                        <SolidColorBrush x:Key="CollapsedHandleStrokeBrush" Color="#959595" />
-                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#FFFFFF" />
-                        <AcrylicBrush
-                            x:Key="TrayAcrylicBrush"
-                            TintColor="#F7F7F7"
-                            TintOpacity="0.84"
-                            TintLuminosityOpacity="0.92"
-                            FallbackColor="#F7F7F7" />
+                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#E4EAF3" />
+                        <SolidColorBrush x:Key="CollapsedHandleStrokeBrush" Color="#C7CFDB" />
+                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#3D4652" />
                     </ResourceDictionary>
                     <ResourceDictionary x:Key="Dark">
                         <SolidColorBrush x:Key="TraySurfaceFillBrush" Color="#242424" />
                         <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#343434" />
                         <SolidColorBrush x:Key="CollapsedHandleStrokeBrush" Color="#464646" />
                         <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#F7F7F7" />
-                        <AcrylicBrush
-                            x:Key="TrayAcrylicBrush"
-                            TintColor="#2B2B2B"
-                            TintOpacity="0.72"
-                            TintLuminosityOpacity="0.68"
-                            FallbackColor="#242424" />
                     </ResourceDictionary>
                 </ResourceDictionary.ThemeDictionaries>
                 <Style TargetType="TextBlock">
@@ -80,7 +68,7 @@
         <Border
             x:Name="TraySurface"
             Padding="24,10,24,16"
-            Background="{ThemeResource TrayAcrylicBrush}"
+            Background="Transparent"
             CornerRadius="22"
             BorderThickness="0"
             Opacity="0"

@@ -21,7 +21,6 @@ namespace TrayDrop
         private bool _isDraggingItemsOut;
         private bool _isDockDragActive;
         private bool _isSearchActive;
-        private bool _isSettingsOpen;
 
         public App()
         {
@@ -100,17 +99,12 @@ namespace TrayDrop
 
         private void ShowSettings()
         {
-            _collapseTimer.Stop();
-            _isSettingsOpen = true;
-            _edgeIndicatorService?.SetSettingsOpen(true);
             if (_settingsWindow is null)
             {
                 _settingsWindow = new SettingsWindow(_settingsService);
                 _settingsWindow.Closed += (_, _) =>
                 {
                     _settingsWindow = null;
-                    _isSettingsOpen = false;
-                    _edgeIndicatorService?.SetSettingsOpen(false);
                 };
             }
 
@@ -174,7 +168,7 @@ namespace TrayDrop
         {
             _isPointerOverSurface = true;
             _collapseTimer.Stop();
-            if (!_isSettingsOpen && !_isDraggingItemsOut)
+            if (!_isDraggingItemsOut)
             {
                 _edgeIndicatorService?.Expand();
             }
@@ -200,11 +194,6 @@ namespace TrayDrop
 
         private void OnExternalDragStarted(object? sender, EventArgs e)
         {
-            if (_isSettingsOpen)
-            {
-                return;
-            }
-
             _isExternalDragActive = true;
             _collapseTimer.Stop();
             _edgeIndicatorService?.Expand();
@@ -228,7 +217,7 @@ namespace TrayDrop
 
             if (!_isPointerOverSurface && !_isTrayFlyoutOpen && !_isExternalDragActive &&
                 !_isInternalReorderActive && !_isDraggingItemsOut && !_isDockDragActive &&
-                !_isSearchActive && !_isSettingsOpen)
+                !_isSearchActive)
             {
                 _edgeIndicatorService?.Collapse();
             }

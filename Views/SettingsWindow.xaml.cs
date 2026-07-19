@@ -4,8 +4,10 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Composition;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using System.Reflection;
 using TrayDrop.Models;
 using TrayDrop.Services;
 using Windows.ApplicationModel;
@@ -39,7 +41,7 @@ namespace TrayDrop.Views
             InitializeComponent();
             InitializeHotkeyOptions();
             _isInitialized = true;
-            Title = "设置";
+            Title = "TrayDrop 暂寄 设置";
             _windowHandle = WindowNative.GetWindowHandle(this);
             var windowId = Microsoft.UI.Win32Interop.GetWindowIdFromWindow(_windowHandle);
             _appWindow = AppWindow.GetFromWindowId(windowId);
@@ -48,6 +50,7 @@ namespace TrayDrop.Views
             SetWindowSubclass(_windowHandle, _subclassProc, SettingsSubclassId, 0);
             RestoreWindowBounds(_settingsService.Current);
             LoadSettings(_settingsService.Current);
+            AppVersionText.Text = GetAppVersionText();
             Closed += (_, _) =>
             {
                 RemoveWindowSubclass(_windowHandle, _subclassProc, SettingsSubclassId);
@@ -68,6 +71,12 @@ namespace TrayDrop.Views
             SelectComboValue(ToggleKeyComboBox, settings.ToggleHotkeyKey);
             SelectComboValue(CopyAllModifiersComboBox, settings.CopyAllHotkeyModifiers);
             SelectComboValue(CopyAllKeyComboBox, settings.CopyAllHotkeyKey);
+            MonitorFileClipboardToggle.IsOn = settings.MonitorFileClipboard;
+            SelectComboValue(CaptureModifiersComboBox, settings.CaptureSelectionHotkeyModifiers);
+            SelectComboValue(CaptureKeyComboBox, settings.CaptureSelectionHotkeyKey);
+            SelectComboValue(CopyByIndexModifiersComboBox, settings.CopyByIndexHotkeyModifiers);
+            UpdateClipboardMonitorUi();
+            UpdateIndexHotkeyPreview();
             UpdateHotkeyStatus();
 
             _isLoading = false;
@@ -123,10 +132,17 @@ namespace TrayDrop.Views
             updated.PanelHeight = panelSize.Height;
             updated.PanelSizePreset = panelSizePreset;
             updated.DisplayStrategy = GetSelectedDisplayStrategy();
-            updated.ToggleHotkeyModifiers = GetSelectedComboValue(ToggleModifiersComboBox, "Ctrl+Alt");
-            updated.ToggleHotkeyKey = GetSelectedComboValue(ToggleKeyComboBox, "T");
-            updated.CopyAllHotkeyModifiers = GetSelectedComboValue(CopyAllModifiersComboBox, "Ctrl+Alt");
-            updated.CopyAllHotkeyKey = GetSelectedComboValue(CopyAllKeyComboBox, "C");
+            if (ValidateHotkeyRules(out _))
+            {
+                updated.ToggleHotkeyModifiers = GetSelectedComboValue(ToggleModifiersComboBox, "Ctrl+Alt");
+                updated.ToggleHotkeyKey = GetSelectedComboValue(ToggleKeyComboBox, "T");
+                updated.CopyAllHotkeyModifiers = GetSelectedComboValue(CopyAllModifiersComboBox, "Ctrl+Alt");
+                updated.CopyAllHotkeyKey = GetSelectedComboValue(CopyAllKeyComboBox, "C");
+                updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
+                updated.CaptureSelectionHotkeyModifiers = GetSelectedComboValue(CaptureModifiersComboBox, "Ctrl+Alt");
+                updated.CaptureSelectionHotkeyKey = GetSelectedComboValue(CaptureKeyComboBox, "S");
+                updated.CopyByIndexHotkeyModifiers = GetSelectedComboValue(CopyByIndexModifiersComboBox, "Ctrl+Alt");
+            }
             _settingsService.Save(updated);
         }
 
@@ -137,18 +153,22 @@ namespace TrayDrop.Views
             {
                 ToggleModifiersComboBox.Items.Add(modifier);
                 CopyAllModifiersComboBox.Items.Add(modifier);
+                CaptureModifiersComboBox.Items.Add(modifier);
+                CopyByIndexModifiersComboBox.Items.Add(modifier);
             }
 
             for (var key = 'A'; key <= 'Z'; key++)
             {
                 ToggleKeyComboBox.Items.Add(key.ToString());
                 CopyAllKeyComboBox.Items.Add(key.ToString());
+                CaptureKeyComboBox.Items.Add(key.ToString());
             }
 
             for (var key = 1; key <= 12; key++)
             {
                 ToggleKeyComboBox.Items.Add($"F{key}");
                 CopyAllKeyComboBox.Items.Add($"F{key}");
+                CaptureKeyComboBox.Items.Add($"F{key}");
             }
         }
 
@@ -156,22 +176,93 @@ namespace TrayDrop.Views
         {
             if (!_isInitialized || _isLoading ||
                 ToggleModifiersComboBox.SelectedItem is null || ToggleKeyComboBox.SelectedItem is null ||
-                CopyAllModifiersComboBox.SelectedItem is null || CopyAllKeyComboBox.SelectedItem is null)
+                CopyAllModifiersComboBox.SelectedItem is null || CopyAllKeyComboBox.SelectedItem is null ||
+                CaptureModifiersComboBox.SelectedItem is null || CaptureKeyComboBox.SelectedItem is null ||
+                CopyByIndexModifiersComboBox.SelectedItem is null)
             {
                 return;
             }
 
-            var toggleGesture = $"{ToggleModifiersComboBox.SelectedItem}+{ToggleKeyComboBox.SelectedItem}";
-            var copyGesture = $"{CopyAllModifiersComboBox.SelectedItem}+{CopyAllKeyComboBox.SelectedItem}";
-            if (string.Equals(toggleGesture, copyGesture, StringComparison.OrdinalIgnoreCase))
+            if (!ValidateHotkeyRules(out var validationMessage))
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = "两个功能不能使用同一组快捷键";
+                HotkeyStatusInfoBar.Message = validationMessage;
+                return;
+            }
+
+            SaveCurrentSettings();
+            UpdateIndexHotkeyPreview();
+            UpdateHotkeyStatus();
+        }
+
+        private void OnClipboardMonitorToggled(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized || _isLoading)
+            {
+                return;
+            }
+
+            UpdateClipboardMonitorUi();
+            if (!ValidateHotkeyRules(out var validationMessage))
+            {
+                HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
+                HotkeyStatusInfoBar.Message = validationMessage;
                 return;
             }
 
             SaveCurrentSettings();
             UpdateHotkeyStatus();
+        }
+
+        private bool ValidateHotkeyRules(out string message)
+        {
+            var gestures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var configuredGestures = new List<(string Name, string Gesture)>
+            {
+                ("显示或隐藏", $"{ToggleModifiersComboBox.SelectedItem}+{ToggleKeyComboBox.SelectedItem}"),
+                ("复制全部", $"{CopyAllModifiersComboBox.SelectedItem}+{CopyAllKeyComboBox.SelectedItem}"),
+                ("暂存选中项目", $"{CaptureModifiersComboBox.SelectedItem}+{CaptureKeyComboBox.SelectedItem}")
+            };
+
+            for (var index = 1; index <= 9; index++)
+            {
+                configuredGestures.Add((
+                    $"复制第 {index} 项",
+                    $"{CopyByIndexModifiersComboBox.SelectedItem}+{index}"));
+            }
+
+            foreach (var (name, gesture) in configuredGestures)
+            {
+                if (!gestures.Add(gesture))
+                {
+                    message = $"“{name}”与另一项使用了相同的快捷键 {gesture}";
+                    return false;
+                }
+            }
+
+            message = string.Empty;
+            return true;
+        }
+
+        private void UpdateClipboardMonitorUi()
+        {
+            if (CaptureSelectionHotkeyPanel is not null)
+            {
+                CaptureModifiersComboBox.IsEnabled = !MonitorFileClipboardToggle.IsOn;
+                CaptureKeyComboBox.IsEnabled = !MonitorFileClipboardToggle.IsOn;
+                CaptureSelectionHotkeyPanel.Opacity = MonitorFileClipboardToggle.IsOn ? 0.55 : 1;
+            }
+        }
+
+        private void UpdateIndexHotkeyPreview()
+        {
+            if (CopyByIndexPreviewText is null)
+            {
+                return;
+            }
+
+            var modifiers = GetSelectedComboValue(CopyByIndexModifiersComboBox, "Ctrl+Alt");
+            CopyByIndexPreviewText.Text = $"使用 {modifiers}+1 到 {modifiers}+9，复制当前托盘顺序中对应的项目。";
         }
 
         private void UpdateHotkeyStatus()
@@ -214,7 +305,7 @@ namespace TrayDrop.Views
             AppearancePage.Visibility = page == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
             HotkeysPage.Visibility = page == "Hotkeys" ? Visibility.Visible : Visibility.Collapsed;
             StartupPage.Visibility = page == "Startup" ? Visibility.Visible : Visibility.Collapsed;
-            UpdatesPage.Visibility = page == "Updates" ? Visibility.Visible : Visibility.Collapsed;
+            AboutPage.Visibility = page == "About" ? Visibility.Visible : Visibility.Collapsed;
             if (page == "Hotkeys") UpdateHotkeyStatus();
         }
 
@@ -222,6 +313,20 @@ namespace TrayDrop.Views
         {
             await Launcher.LaunchUriAsync(
                 new Uri("ms-windows-store://pdp/?ProductId=9NV3DFQ8D914"));
+        }
+
+        private static string GetAppVersionText()
+        {
+            try
+            {
+                var version = Package.Current.Id.Version;
+                return $"版本 {version.Major}.{version.Minor}.{version.Build}.{version.Revision}";
+            }
+            catch
+            {
+                var version = Assembly.GetExecutingAssembly().GetName().Version;
+                return version is null ? "版本未知" : $"版本 {version}";
+            }
         }
 
         private string GetSelectedDisplayStrategy()
