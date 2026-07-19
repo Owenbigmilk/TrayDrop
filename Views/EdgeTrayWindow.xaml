@@ -424,18 +424,18 @@
                                 <ListView.ItemContainerStyle>
                                     <Style TargetType="ListViewItem">
                                         <Setter Property="Padding" Value="0" />
-                                        <Setter Property="Margin" Value="0,0,0,10" />
+                                        <Setter Property="Margin" Value="0,0,0,6" />
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                         <Setter Property="Background" Value="Transparent" />
                                         <Setter Property="BorderThickness" Value="0" />
-                                        <Setter Property="CornerRadius" Value="18" />
+                                        <Setter Property="CornerRadius" Value="14" />
                                     </Style>
                                 </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate>
                                         <Border
-                                            Padding="14"
-                                            CornerRadius="18"
+                                            Padding="10"
+                                            CornerRadius="14"
                                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
                                             <Border.ContextFlyout>
                                                 <MenuFlyout
@@ -483,19 +483,19 @@
                                                         Language="zh-CN" />
                                                 </MenuFlyout>
                                             </Border.ContextFlyout>
-                                            <Grid ColumnSpacing="8">
+                                            <Grid ColumnSpacing="6">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="52" />
+                                                    <ColumnDefinition Width="44" />
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="28" />
+                                                    <ColumnDefinition Width="24" />
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
                                                 <Border
                                                     Grid.ColumnSpan="5"
-                                                    Margin="-8"
-                                                    CornerRadius="14"
+                                                    Margin="-6"
+                                                    CornerRadius="10"
                                                     Background="{ThemeResource AccentFillColorTertiaryBrush}"
                                                     IsHitTestVisible="False"
                                                     Opacity="{Binding SelectionOverlayOpacity}" />
@@ -503,25 +503,25 @@
                                                 <Grid
                                                     Grid.Column="0"
                                                     Grid.ColumnSpan="2"
-                                                    ColumnSpacing="10"
+                                                    ColumnSpacing="8"
                                                     CanDrag="True"
                                                     MinWidth="0"
                                                     Opacity="{Binding SourceOpacity}"
                                                     DragStarting="OnTrayItemDragOutStarting"
                                                     DropCompleted="OnTrayItemDragOutCompleted">
                                                     <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="52" />
+                                                        <ColumnDefinition Width="44" />
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
 
                                                     <Border
-                                                        Width="48"
-                                                        Height="48"
-                                                        CornerRadius="14"
+                                                        Width="40"
+                                                        Height="40"
+                                                        CornerRadius="12"
                                                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                                         <Grid>
                                                             <FontIcon
-                                                                FontSize="23"
+                                                                FontSize="20"
                                                                 Glyph="{Binding DisplayIconGlyph}"
                                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                                             <Image
@@ -533,23 +533,23 @@
                                                     <StackPanel
                                                         Grid.Column="1"
                                                         MinWidth="0"
-                                                        Spacing="3"
+                                                        Spacing="1"
                                                         VerticalAlignment="Center">
                                                         <TextBlock
                                                             Text="{Binding DisplayName}"
-                                                            FontSize="15"
+                                                            FontSize="14"
                                                             FontWeight="SemiBold"
                                                             MaxLines="2"
                                                             TextTrimming="CharacterEllipsis"
                                                             TextWrapping="Wrap" />
                                                         <TextBlock
                                                             Text="{Binding AddedAtText}"
-                                                            FontSize="12"
+                                                            FontSize="11"
                                                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                             TextTrimming="CharacterEllipsis" />
                                                         <TextBlock
                                                             Text="{Binding MissingStatusText}"
-                                                            FontSize="12"
+                                                            FontSize="11"
                                                             Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                                             TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
@@ -557,8 +557,8 @@
 
                                                 <Border
                                                     Grid.Column="2"
-                                                    Width="28"
-                                                    Height="36"
+                                                    Width="24"
+                                                    Height="32"
                                                     Background="Transparent"
                                                     ToolTipService.ToolTip="拖拽排序"
                                                     VerticalAlignment="Center"
@@ -566,7 +566,7 @@
                                                     PointerReleased="OnReorderHandlePointerReleased"
                                                     PointerCanceled="OnReorderHandlePointerReleased">
                                                     <FontIcon
-                                                        FontSize="13"
+                                                        FontSize="12"
                                                         Glyph="&#xE700;"
                                                         IsHitTestVisible="False"
                                                         Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -574,8 +574,8 @@
 
                                                 <CheckBox
                                                     Grid.Column="3"
-                                                    Width="32"
-                                                    MinWidth="32"
+                                                    Width="30"
+                                                    MinWidth="30"
                                                     Padding="0"
                                                     HorizontalAlignment="Center"
                                                     IsChecked="{Binding IsSelected, Mode=TwoWay}"
@@ -584,11 +584,11 @@
 
                                                 <Button
                                                     Grid.Column="4"
-                                                    Width="32"
-                                                    Height="32"
-                                                    MinWidth="32"
+                                                    Width="30"
+                                                    Height="30"
+                                                    MinWidth="30"
                                                     Padding="0"
-                                                    CornerRadius="16"
+                                                    CornerRadius="15"
                                                     Tag="{Binding Id}"
                                                     Click="OnRemoveItemClicked"
                                                     AutomationProperties.Name="移除"
