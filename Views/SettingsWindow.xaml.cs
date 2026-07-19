@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Composition;
 using System;
 using System.Collections.Generic;
@@ -39,7 +40,6 @@ namespace TrayDrop.Views
             _settingsService = settingsService;
             _isLoading = true;
             InitializeComponent();
-            InitializeHotkeyOptions();
             _isInitialized = true;
             Title = "TrayDrop 暂寄 设置";
             _windowHandle = WindowNative.GetWindowHandle(this);
@@ -67,16 +67,13 @@ namespace TrayDrop.Views
             OffsetSlider.Value = settings.IndicatorOffset;
             SelectPanelSizePreset(settings.PanelSizePreset);
             SelectDisplayStrategy(settings.DisplayStrategy);
-            SelectComboValue(ToggleModifiersComboBox, settings.ToggleHotkeyModifiers);
-            SelectComboValue(ToggleKeyComboBox, settings.ToggleHotkeyKey);
-            SelectComboValue(CopyAllModifiersComboBox, settings.CopyAllHotkeyModifiers);
-            SelectComboValue(CopyAllKeyComboBox, settings.CopyAllHotkeyKey);
+            ToggleHotkeyTextBox.Text = FormatGesture(settings.ToggleHotkeyModifiers, settings.ToggleHotkeyKey);
+            CopyAllHotkeyTextBox.Text = FormatGesture(settings.CopyAllHotkeyModifiers, settings.CopyAllHotkeyKey);
             MonitorFileClipboardToggle.IsOn = settings.MonitorFileClipboard;
-            SelectComboValue(CaptureModifiersComboBox, settings.CaptureSelectionHotkeyModifiers);
-            SelectComboValue(CaptureKeyComboBox, settings.CaptureSelectionHotkeyKey);
-            SelectComboValue(CopyByIndexModifiersComboBox, settings.CopyByIndexHotkeyModifiers);
+            CaptureHotkeyTextBox.Text = FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey);
+            CopyByIndexHotkeyTextBox.Text = FormatGesture(settings.CopyByIndexHotkeyModifiers, "1");
             UpdateClipboardMonitorUi();
-            UpdateIndexHotkeyPreview();
+            UpdateIndexHotkeyPreview(settings);
             UpdateHotkeyStatus();
 
             _isLoading = false;
@@ -132,67 +129,57 @@ namespace TrayDrop.Views
             updated.PanelHeight = panelSize.Height;
             updated.PanelSizePreset = panelSizePreset;
             updated.DisplayStrategy = GetSelectedDisplayStrategy();
-            if (ValidateHotkeyRules(out _))
-            {
-                updated.ToggleHotkeyModifiers = GetSelectedComboValue(ToggleModifiersComboBox, "Ctrl+Alt");
-                updated.ToggleHotkeyKey = GetSelectedComboValue(ToggleKeyComboBox, "T");
-                updated.CopyAllHotkeyModifiers = GetSelectedComboValue(CopyAllModifiersComboBox, "Ctrl+Alt");
-                updated.CopyAllHotkeyKey = GetSelectedComboValue(CopyAllKeyComboBox, "C");
-                updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
-                updated.CaptureSelectionHotkeyModifiers = GetSelectedComboValue(CaptureModifiersComboBox, "Ctrl+Alt");
-                updated.CaptureSelectionHotkeyKey = GetSelectedComboValue(CaptureKeyComboBox, "S");
-                updated.CopyByIndexHotkeyModifiers = GetSelectedComboValue(CopyByIndexModifiersComboBox, "Ctrl+Alt");
-            }
+            updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
             _settingsService.Save(updated);
         }
 
-        private void InitializeHotkeyOptions()
+        private void OnHotkeyCaptureGotFocus(object sender, RoutedEventArgs e)
         {
-            var modifiers = new[] { "Ctrl+Alt", "Ctrl+Shift", "Alt+Shift", "Ctrl+Alt+Shift" };
-            foreach (var modifier in modifiers)
+            if (sender is TextBox textBox)
             {
-                ToggleModifiersComboBox.Items.Add(modifier);
-                CopyAllModifiersComboBox.Items.Add(modifier);
-                CaptureModifiersComboBox.Items.Add(modifier);
-                CopyByIndexModifiersComboBox.Items.Add(modifier);
+                textBox.SelectAll();
             }
 
-            for (var key = 'A'; key <= 'Z'; key++)
-            {
-                ToggleKeyComboBox.Items.Add(key.ToString());
-                CopyAllKeyComboBox.Items.Add(key.ToString());
-                CaptureKeyComboBox.Items.Add(key.ToString());
-            }
-
-            for (var key = 1; key <= 12; key++)
-            {
-                ToggleKeyComboBox.Items.Add($"F{key}");
-                CopyAllKeyComboBox.Items.Add($"F{key}");
-                CaptureKeyComboBox.Items.Add($"F{key}");
-            }
+            HotkeyStatusInfoBar.Severity = InfoBarSeverity.Informational;
+            HotkeyStatusInfoBar.Message = "请直接按下想使用的组合键。";
         }
 
-        private void OnHotkeySettingChanged(object sender, SelectionChangedEventArgs e)
+        private void OnHotkeyCaptureKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (!_isInitialized || _isLoading ||
-                ToggleModifiersComboBox.SelectedItem is null || ToggleKeyComboBox.SelectedItem is null ||
-                CopyAllModifiersComboBox.SelectedItem is null || CopyAllKeyComboBox.SelectedItem is null ||
-                CaptureModifiersComboBox.SelectedItem is null || CaptureKeyComboBox.SelectedItem is null ||
-                CopyByIndexModifiersComboBox.SelectedItem is null)
+            if (!_isInitialized || _isLoading || sender is not TextBox textBox)
             {
                 return;
             }
 
-            if (!ValidateHotkeyRules(out var validationMessage))
+            e.Handled = true;
+            if (IsModifierKey(e.Key))
+            {
+                return;
+            }
+
+            if (IsWindowsKeyDown())
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = validationMessage;
+                HotkeyStatusInfoBar.Message = "不支持 Windows 键组合，以免与系统快捷键冲突。";
                 return;
             }
 
-            SaveCurrentSettings();
-            UpdateIndexHotkeyPreview();
-            UpdateHotkeyStatus();
+            var modifiers = GetPressedModifiers();
+            if (modifiers.Split('+', StringSplitOptions.RemoveEmptyEntries).Length < 2)
+            {
+                HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
+                HotkeyStatusInfoBar.Message = "请同时按住至少两个修饰键（Ctrl、Alt、Shift），以免覆盖系统或常用软件快捷键。";
+                return;
+            }
+
+            if (textBox == CopyByIndexHotkeyTextBox && !TryGetIndexDigit(e.Key, out _))
+            {
+                HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
+                HotkeyStatusInfoBar.Message = "“按顺序复制”请按住修饰键后，再按数字 1 到 9。";
+                return;
+            }
+
+            ApplyCapturedHotkey(textBox, modifiers, textBox == CopyByIndexHotkeyTextBox ? "1" : e.Key.ToString());
         }
 
         private void OnClipboardMonitorToggled(object sender, RoutedEventArgs e)
@@ -203,32 +190,63 @@ namespace TrayDrop.Views
             }
 
             UpdateClipboardMonitorUi();
-            if (!ValidateHotkeyRules(out var validationMessage))
+            var updated = _settingsService.Current.Clone();
+            updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
+            _settingsService.Save(updated);
+            UpdateHotkeyStatus();
+        }
+
+        private void ApplyCapturedHotkey(TextBox textBox, string modifiers, string key)
+        {
+            var updated = _settingsService.Current.Clone();
+            if (textBox == ToggleHotkeyTextBox)
+            {
+                updated.ToggleHotkeyModifiers = modifiers;
+                updated.ToggleHotkeyKey = key;
+            }
+            else if (textBox == CopyAllHotkeyTextBox)
+            {
+                updated.CopyAllHotkeyModifiers = modifiers;
+                updated.CopyAllHotkeyKey = key;
+            }
+            else if (textBox == CaptureHotkeyTextBox)
+            {
+                updated.CaptureSelectionHotkeyModifiers = modifiers;
+                updated.CaptureSelectionHotkeyKey = key;
+            }
+            else if (textBox == CopyByIndexHotkeyTextBox)
+            {
+                updated.CopyByIndexHotkeyModifiers = modifiers;
+            }
+
+            if (!ValidateHotkeyRules(updated, out var validationMessage))
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
                 HotkeyStatusInfoBar.Message = validationMessage;
                 return;
             }
 
-            SaveCurrentSettings();
+            _settingsService.Save(updated);
+            LoadHotkeyCaptureFields(updated);
+            UpdateIndexHotkeyPreview();
             UpdateHotkeyStatus();
         }
 
-        private bool ValidateHotkeyRules(out string message)
+        private static bool ValidateHotkeyRules(AppSettings settings, out string message)
         {
             var gestures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var configuredGestures = new List<(string Name, string Gesture)>
             {
-                ("显示或隐藏", $"{ToggleModifiersComboBox.SelectedItem}+{ToggleKeyComboBox.SelectedItem}"),
-                ("复制全部", $"{CopyAllModifiersComboBox.SelectedItem}+{CopyAllKeyComboBox.SelectedItem}"),
-                ("暂存选中项目", $"{CaptureModifiersComboBox.SelectedItem}+{CaptureKeyComboBox.SelectedItem}")
+                ("显示或隐藏", FormatGesture(settings.ToggleHotkeyModifiers, settings.ToggleHotkeyKey)),
+                ("复制全部", FormatGesture(settings.CopyAllHotkeyModifiers, settings.CopyAllHotkeyKey)),
+                ("暂存选中项目", FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey))
             };
 
             for (var index = 1; index <= 9; index++)
             {
                 configuredGestures.Add((
                     $"复制第 {index} 项",
-                    $"{CopyByIndexModifiersComboBox.SelectedItem}+{index}"));
+                    FormatGesture(settings.CopyByIndexHotkeyModifiers, index.ToString())));
             }
 
             foreach (var (name, gesture) in configuredGestures)
@@ -248,20 +266,19 @@ namespace TrayDrop.Views
         {
             if (CaptureSelectionHotkeyPanel is not null)
             {
-                CaptureModifiersComboBox.IsEnabled = !MonitorFileClipboardToggle.IsOn;
-                CaptureKeyComboBox.IsEnabled = !MonitorFileClipboardToggle.IsOn;
+                CaptureHotkeyTextBox.IsEnabled = !MonitorFileClipboardToggle.IsOn;
                 CaptureSelectionHotkeyPanel.Opacity = MonitorFileClipboardToggle.IsOn ? 0.55 : 1;
             }
         }
 
-        private void UpdateIndexHotkeyPreview()
+        private void UpdateIndexHotkeyPreview(AppSettings? settings = null)
         {
             if (CopyByIndexPreviewText is null)
             {
                 return;
             }
 
-            var modifiers = GetSelectedComboValue(CopyByIndexModifiersComboBox, "Ctrl+Alt");
+            var modifiers = (settings ?? _settingsService.Current).CopyByIndexHotkeyModifiers;
             CopyByIndexPreviewText.Text = $"使用 {modifiers}+1 到 {modifiers}+9，复制当前托盘顺序中对应的项目。";
         }
 
@@ -279,18 +296,59 @@ namespace TrayDrop.Views
                 : InfoBarSeverity.Warning;
         }
 
-        private static string GetSelectedComboValue(ComboBox comboBox, string fallback)
+        private void LoadHotkeyCaptureFields(AppSettings settings)
         {
-            return comboBox.SelectedItem?.ToString() ?? fallback;
+            ToggleHotkeyTextBox.Text = FormatGesture(settings.ToggleHotkeyModifiers, settings.ToggleHotkeyKey);
+            CopyAllHotkeyTextBox.Text = FormatGesture(settings.CopyAllHotkeyModifiers, settings.CopyAllHotkeyKey);
+            CaptureHotkeyTextBox.Text = FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey);
+            CopyByIndexHotkeyTextBox.Text = FormatGesture(settings.CopyByIndexHotkeyModifiers, "1");
         }
 
-        private static void SelectComboValue(ComboBox comboBox, string value)
+        private static string FormatGesture(string modifiers, string key)
         {
-            comboBox.SelectedItem = value;
-            if (comboBox.SelectedIndex < 0)
+            return $"{modifiers}+{FormatKey(key)}";
+        }
+
+        private static string FormatKey(string key)
+        {
+            return key switch
             {
-                comboBox.SelectedIndex = 0;
+                "Number0" => "0", "Number1" => "1", "Number2" => "2", "Number3" => "3", "Number4" => "4",
+                "Number5" => "5", "Number6" => "6", "Number7" => "7", "Number8" => "8", "Number9" => "9",
+                "OemPlus" => "+", "OemMinus" => "-", "Space" => "空格", "Escape" => "Esc",
+                _ => key
+            };
+        }
+
+        private static bool IsModifierKey(VirtualKey key)
+        {
+            return key is VirtualKey.Control or VirtualKey.Shift or VirtualKey.Menu or VirtualKey.LeftWindows or VirtualKey.RightWindows;
+        }
+
+        private static string GetPressedModifiers()
+        {
+            var modifiers = new List<string>();
+            if (IsKeyDown(0x11)) modifiers.Add("Ctrl");
+            if (IsKeyDown(0x12)) modifiers.Add("Alt");
+            if (IsKeyDown(0x10)) modifiers.Add("Shift");
+            return string.Join('+', modifiers);
+        }
+
+        private static bool IsWindowsKeyDown() => IsKeyDown(0x5B) || IsKeyDown(0x5C);
+
+        private static bool IsKeyDown(int virtualKey) => (GetKeyState(virtualKey) & 0x8000) != 0;
+
+        private static bool TryGetIndexDigit(VirtualKey key, out int digit)
+        {
+            var value = (uint)key;
+            if (value is >= 0x31 and <= 0x39)
+            {
+                digit = (int)(value - 0x30);
+                return true;
             }
+
+            digit = 0;
+            return false;
         }
 
         private void OnNavigationSelectionChanged(
@@ -687,6 +745,9 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll")]
         private static extern uint GetDpiForWindow(nint hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern short GetKeyState(int nVirtKey);
 
         [DllImport("comctl32.dll", SetLastError = true)]
         private static extern bool SetWindowSubclass(

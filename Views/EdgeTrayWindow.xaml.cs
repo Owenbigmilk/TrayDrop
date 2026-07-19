@@ -3296,6 +3296,12 @@ namespace TrayDrop.Views
             {
                 virtualKey = (uint)(0x70 + functionKey - 1);
             }
+            else if (Enum.TryParse<VirtualKey>(key, true, out var parsedKey) &&
+                     parsedKey is not VirtualKey.Control and not VirtualKey.Shift and not VirtualKey.Menu and
+                     not VirtualKey.LeftWindows and not VirtualKey.RightWindows)
+            {
+                virtualKey = (uint)parsedKey;
+            }
             else
             {
                 return false;

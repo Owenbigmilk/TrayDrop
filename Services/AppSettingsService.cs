@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using TrayDrop.Models;
 using Windows.Storage;
+using Windows.System;
 
 namespace TrayDrop.Services
 {
@@ -154,17 +155,17 @@ namespace TrayDrop.Services
                 return fallback;
             }
 
-            var normalized = value.Trim().ToUpperInvariant();
-            if (normalized.Length == 1 && normalized[0] is >= 'A' and <= 'Z')
+            var normalized = value.Trim();
+            if (normalized.Length == 1 && (char.IsLetterOrDigit(normalized[0])))
             {
-                return normalized;
+                return normalized.ToUpperInvariant();
             }
 
-            if (normalized.Length >= 2 && normalized[0] == 'F' &&
-                int.TryParse(normalized[1..], out var functionKey) &&
-                functionKey is >= 1 and <= 12)
+            if (Enum.TryParse<VirtualKey>(normalized, true, out var key) &&
+                key is not VirtualKey.Control and not VirtualKey.Shift and not VirtualKey.Menu and
+                not VirtualKey.LeftWindows and not VirtualKey.RightWindows)
             {
-                return normalized;
+                return key.ToString();
             }
 
             return fallback;

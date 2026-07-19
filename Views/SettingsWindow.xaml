@@ -110,19 +110,11 @@
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <TextBlock Text="显示或隐藏托盘与浮标" FontWeight="SemiBold" />
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <ComboBox x:Name="ToggleModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
-                                <ComboBox x:Name="ToggleKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
-                            </Grid>
+                            <TextBox x:Name="ToggleHotkeyTextBox" IsReadOnly="True" PlaceholderText="点击后按下想要的组合键" GotFocus="OnHotkeyCaptureGotFocus" KeyDown="OnHotkeyCaptureKeyDown" />
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <TextBlock Text="复制托盘全部内容" FontWeight="SemiBold" />
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <ComboBox x:Name="CopyAllModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
-                                <ComboBox x:Name="CopyAllKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
-                            </Grid>
+                            <TextBox x:Name="CopyAllHotkeyTextBox" IsReadOnly="True" PlaceholderText="点击后按下想要的组合键" GotFocus="OnHotkeyCaptureGotFocus" KeyDown="OnHotkeyCaptureKeyDown" />
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <ToggleSwitch
@@ -138,20 +130,16 @@
                         </StackPanel>
                         <StackPanel x:Name="CaptureSelectionHotkeyPanel" Spacing="8">
                             <TextBlock Text="将文件资源管理器中的选中项目存入托盘" FontWeight="SemiBold" />
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <ComboBox x:Name="CaptureModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
-                                <ComboBox x:Name="CaptureKeyComboBox" Grid.Column="1" SelectionChanged="OnHotkeySettingChanged" />
-                            </Grid>
+                            <TextBox x:Name="CaptureHotkeyTextBox" IsReadOnly="True" PlaceholderText="点击后按下想要的组合键" GotFocus="OnHotkeyCaptureGotFocus" KeyDown="OnHotkeyCaptureKeyDown" />
                             <TextBlock Text="开启剪贴板监听后，此快捷键会暂停使用。" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <TextBlock Text="按托盘顺序复制第 1–9 个项目" FontWeight="SemiBold" />
-                            <ComboBox x:Name="CopyByIndexModifiersComboBox" SelectionChanged="OnHotkeySettingChanged" />
+                            <TextBox x:Name="CopyByIndexHotkeyTextBox" IsReadOnly="True" PlaceholderText="点击后按下组合键和数字 1" GotFocus="OnHotkeyCaptureGotFocus" KeyDown="OnHotkeyCaptureKeyDown" />
                             <TextBlock x:Name="CopyByIndexPreviewText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <InfoBar x:Name="HotkeyStatusInfoBar" IsOpen="True" IsClosable="False" Severity="Informational" />
-                        <TextBlock Text="默认：Ctrl+Alt+T 显示/隐藏，Ctrl+Alt+C 复制全部，Ctrl+Alt+S 暂存选中项目，Ctrl+Alt+数字复制对应项目。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="点击输入框后，直接按下想使用的组合键。为避免占用系统及常用软件快捷键，需同时按住至少两个修饰键；不支持 Windows 键组合。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </ScrollViewer>
 
