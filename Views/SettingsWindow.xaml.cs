@@ -32,6 +32,9 @@ namespace TrayDrop.Views
         private const uint SpiGetWorkArea = 0x0030;
         private const int MinimumWindowWidth = 700;
         private const int MinimumWindowHeight = 640;
+        private const double MinimumIndicatorThickness = 4;
+        private const double DefaultIndicatorThickness = 12;
+        private const double MaximumIndicatorThickness = 56;
         private const int WmGetMinMaxInfo = 0x0024;
         private static readonly nuint SettingsSubclassId = 3;
 
@@ -63,7 +66,7 @@ namespace TrayDrop.Views
             _isLoading = true;
 
             SelectSide(settings.DockEdge);
-            ThicknessSlider.Value = settings.IndicatorThickness;
+            ThicknessSlider.Value = ToThicknessSliderValue(settings.IndicatorThickness);
             OffsetSlider.Value = settings.IndicatorOffset;
             SelectPanelSizePreset(settings.PanelSizePreset);
             SelectDisplayStrategy(settings.DisplayStrategy);
@@ -123,7 +126,7 @@ namespace TrayDrop.Views
             var updated = _settingsService.Current.Clone();
             updated.IndicatorSide = GetSelectedSide();
             updated.DockEdge = updated.IndicatorSide;
-            updated.IndicatorThickness = ThicknessSlider.Value;
+            updated.IndicatorThickness = FromThicknessSliderValue(ThicknessSlider.Value);
             updated.IndicatorOffset = OffsetSlider.Value;
             updated.PanelWidth = panelSize.Width;
             updated.PanelHeight = panelSize.Height;
@@ -131,6 +134,22 @@ namespace TrayDrop.Views
             updated.DisplayStrategy = GetSelectedDisplayStrategy();
             updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
             _settingsService.Save(updated);
+        }
+
+        private static double ToThicknessSliderValue(double thickness)
+        {
+            var clamped = Math.Clamp(thickness, MinimumIndicatorThickness, MaximumIndicatorThickness);
+            return clamped <= DefaultIndicatorThickness
+                ? 50 * (clamped - MinimumIndicatorThickness) / (DefaultIndicatorThickness - MinimumIndicatorThickness)
+                : 50 + 50 * (clamped - DefaultIndicatorThickness) / (MaximumIndicatorThickness - DefaultIndicatorThickness);
+        }
+
+        private static double FromThicknessSliderValue(double sliderValue)
+        {
+            var clamped = Math.Clamp(sliderValue, 0, 100);
+            return clamped <= 50
+                ? MinimumIndicatorThickness + (DefaultIndicatorThickness - MinimumIndicatorThickness) * clamped / 50
+                : DefaultIndicatorThickness + (MaximumIndicatorThickness - DefaultIndicatorThickness) * (clamped - 50) / 50;
         }
 
         private void OnHotkeyCaptureGotFocus(object sender, RoutedEventArgs e)

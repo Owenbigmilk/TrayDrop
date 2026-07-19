@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
     mc:Ignorable="d"
     Title="设置"
     xml:lang="zh-CN">
@@ -34,6 +35,21 @@
             </Style>
             <Style TargetType="Slider">
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
+            </Style>
+            <Style TargetType="primitives:Thumb">
+                <Setter Property="Width" Value="18" />
+                <Setter Property="Height" Value="18" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="primitives:Thumb">
+                            <Border
+                                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="9" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
             </Style>
         </Grid.Resources>
 
@@ -76,7 +92,8 @@
                         </StackPanel>
                         <StackPanel Spacing="6">
                             <TextBlock Text="浮标厚度" />
-                            <Slider x:Name="ThicknessSlider" Minimum="2" Maximum="36" StepFrequency="1" ValueChanged="OnSettingChanged" />
+                            <Slider x:Name="ThicknessSlider" Minimum="0" Maximum="100" Value="50" StepFrequency="1" ValueChanged="OnSettingChanged" />
+                            <TextBlock Text="中间位置为默认厚度；向左更薄，向右更厚" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <StackPanel Spacing="6">
                             <TextBlock Text="位置偏移" />

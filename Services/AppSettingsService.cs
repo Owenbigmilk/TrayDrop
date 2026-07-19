@@ -119,7 +119,7 @@ namespace TrayDrop.Services
             {
                 IndicatorSide = side,
                 DockEdge = side,
-                IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 2, 36),
+                IndicatorThickness = Math.Clamp(settings.IndicatorThickness, 4, 56),
                 IndicatorOffset = Math.Clamp(settings.IndicatorOffset, 0.0, 1.0),
                 PanelWidth = Math.Clamp(settings.PanelWidth, 260, 1600),
                 PanelHeight = Math.Clamp(settings.PanelHeight, 360, 900),

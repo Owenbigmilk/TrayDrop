@@ -771,7 +771,7 @@ namespace TrayDrop.Views
         {
             return Math.Max(
                 DefaultCollapsedHandleThickness,
-                (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 2, 36)));
+                (int)Math.Round(Math.Clamp(_settings.IndicatorThickness, 4, 56)));
         }
 
         private static int GetCollapsedPillLength()
