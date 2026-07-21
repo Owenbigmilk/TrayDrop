@@ -16,11 +16,14 @@ namespace TrayDrop.Services
             ["TrayDrop 暂寄"] = "TrayDrop",
             ["欢迎使用 TrayDrop 暂寄"] = "Welcome to TrayDrop",
             ["设置"] = "Settings",
-            ["外观"] = "Appearance", ["快捷键"] = "Keyboard shortcuts", ["自启动"] = "Startup", ["关于"] = "About",
+            ["外观"] = "Appearance", ["快捷键"] = "Keyboard shortcuts", ["局域网访问"] = "LAN access", ["自启动"] = "Startup", ["关于"] = "About",
             ["调整浮标和展开托盘的显示方式"] = "Adjust how the edge handle and expanded tray are displayed.",
             ["浮标位置"] = "Handle position", ["右侧"] = "Right", ["左侧"] = "Left", ["顶部"] = "Top",
             ["位置偏移"] = "Position offset", ["显示位置策略"] = "Display location", ["主显示器"] = "Primary display", ["鼠标所在显示器"] = "Display containing the pointer",
             ["展开面板大小"] = "Expanded tray size", ["紧凑"] = "Compact", ["标准"] = "Standard", ["宽松"] = "Relaxed", ["自定义（拖拽调整）"] = "Custom (resize by dragging)",
+            ["通过浏览器和常见文件管理器安全访问暂存文件"] = "Access tray files securely in browsers and common file managers.",
+            ["允许局域网通过浏览器或 WebDAV 访问暂存文件"] = "Allow LAN access to tray files through a browser or WebDAV", ["端口"] = "Port", ["访问密码"] = "Access password",
+            ["同一局域网内使用 http://电脑局域网 IP:端口/tray/ 访问。浏览器可浏览和下载；文件管理器请选择 WebDAV，并使用任意用户名和上方密码。服务仅提供只读访问。"] = "On the same LAN, use http://computer-LAN-IP:port/tray/. Browsers can browse and download; in a file manager choose WebDAV, use any username, and enter the password above. The service is read-only.",
             ["恢复默认设置"] = "Restore defaults", ["快捷键在 TrayDrop 隐藏时也能使用"] = "Keyboard shortcuts work even when TrayDrop is hidden.",
             ["显示或隐藏托盘与浮标"] = "Show or hide the tray and handle", ["复制托盘全部内容"] = "Copy all tray items",
             ["点击后按下想要的组合键"] = "Click, then press the shortcut you want", ["自动将复制到系统剪贴板的文件加入托盘"] = "Automatically add files copied to the system clipboard", ["关闭"] = "Off", ["开启"] = "On",
@@ -86,7 +89,10 @@ namespace TrayDrop.Services
                 case ComboBoxItem comboBoxItem: comboBoxItem.Content = TranslateContent(comboBoxItem.Content); break;
                 case NavigationViewItem navigationItem: navigationItem.Content = TranslateContent(navigationItem.Content); break;
                 case AutoSuggestBox searchBox: searchBox.PlaceholderText = T(searchBox.PlaceholderText); break;
-                case TextBox textBox: textBox.PlaceholderText = T(textBox.PlaceholderText); break;
+                case TextBox textBox:
+                    textBox.PlaceholderText = T(textBox.PlaceholderText);
+                    textBox.Header = TranslateContent(textBox.Header);
+                    break;
             }
 
             var count = VisualTreeHelper.GetChildrenCount(element);

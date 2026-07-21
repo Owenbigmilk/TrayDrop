@@ -46,7 +46,7 @@ namespace TrayDrop.Views
         private const int CollapsedHandleCornerRadius = 12;
         private const int CollapsedHitPadding = 0;
         private const int TopCollapsedHitPadding = 0;
-        private const double DefaultCollapsedHandleOpacity = 0.96;
+        private const double DefaultCollapsedHandleOpacity = 1;
         private const int ExpandDurationMs = 260;
         private const int CollapseDurationMs = 240;
         private const int DockSnapDurationMs = 200;
@@ -820,29 +820,15 @@ namespace TrayDrop.Views
         private Windows.UI.Color GetCollapsedHandleColor()
         {
             return _isDarkTheme
-                ? ColorHelper.FromArgb(255, 52, 52, 52)
-                : ColorHelper.FromArgb(255, 228, 234, 243);
-        }
-
-        private Windows.UI.Color GetCollapsedHandleStrokeColor()
-        {
-            return _isDarkTheme
-                ? ColorHelper.FromArgb(255, 70, 70, 70)
-                : ColorHelper.FromArgb(255, 199, 207, 219);
-        }
-
-        private Windows.UI.Color GetCollapsedHandleOverlayColor()
-        {
-            return _isDarkTheme
-                ? ColorHelper.FromArgb(92, 52, 52, 52)
-                : ColorHelper.FromArgb(74, 247, 249, 252);
+                ? ColorHelper.FromArgb(255, 44, 44, 46)
+                : ColorHelper.FromArgb(255, 247, 248, 250);
         }
 
         private Windows.UI.Color GetCollapsedHandleGlyphColor()
         {
             return _isDarkTheme
-                ? ColorHelper.FromArgb(255, 247, 247, 247)
-                : ColorHelper.FromArgb(255, 61, 70, 82);
+                ? ColorHelper.FromArgb(255, 242, 242, 243)
+                : ColorHelper.FromArgb(255, 74, 85, 99);
         }
 
         private Brush GetSurfaceFillBrush()
@@ -866,8 +852,11 @@ namespace TrayDrop.Views
             CollapsedHandlePill.Height = _settings.IndicatorSide == "Top"
                 ? GetCollapsedPillThickness()
                 : GetCollapsedPillLength();
-            CollapsedHandlePill.Background = new SolidColorBrush(GetCollapsedHandleOverlayColor());
-            CollapsedHandlePill.BorderBrush = new SolidColorBrush(GetCollapsedHandleStrokeColor());
+            // Keep the pill as one opaque, antialiased surface. A translucent
+            // fill plus a second XAML stroke was visually stacking with the HWND
+            // region edge and produced the double-outline seen on some desktops.
+            CollapsedHandlePill.Background = new SolidColorBrush(GetCollapsedHandleColor());
+            CollapsedHandlePill.BorderThickness = new Thickness(0);
             CollapsedHandleIcon.Foreground = new SolidColorBrush(GetCollapsedHandleGlyphColor());
             CollapsedHandlePill.Opacity = DefaultCollapsedHandleOpacity;
             CollapsedHandlePill.HorizontalAlignment = _settings.IndicatorSide == "Left"
@@ -1194,8 +1183,8 @@ namespace TrayDrop.Views
             var region = CreateRoundRectRgn(
                 0,
                 0,
-                width + 1,
-                height + 1,
+                width,
+                height,
                 cornerDiameter,
                 cornerDiameter);
             if (region == 0)

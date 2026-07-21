@@ -12,21 +12,20 @@
     <Grid
         x:Name="SurfaceRoot"
         AllowDrop="True"
+        UseLayoutRounding="True"
         Background="Transparent">
         <Grid.Resources>
             <ResourceDictionary>
                 <ResourceDictionary.ThemeDictionaries>
                     <ResourceDictionary x:Key="Light">
                         <SolidColorBrush x:Key="TraySurfaceFillBrush" Color="#F7F7F7" />
-                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#E4EAF3" />
-                        <SolidColorBrush x:Key="CollapsedHandleStrokeBrush" Color="#C7CFDB" />
-                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#3D4652" />
+                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#F7F8FA" />
+                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#4A5563" />
                     </ResourceDictionary>
                     <ResourceDictionary x:Key="Dark">
                         <SolidColorBrush x:Key="TraySurfaceFillBrush" Color="#242424" />
-                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#343434" />
-                        <SolidColorBrush x:Key="CollapsedHandleStrokeBrush" Color="#464646" />
-                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#F7F7F7" />
+                        <SolidColorBrush x:Key="CollapsedHandleFillBrush" Color="#2C2C2E" />
+                        <SolidColorBrush x:Key="CollapsedHandleGlyphBrush" Color="#F2F2F3" />
                     </ResourceDictionary>
                 </ResourceDictionary.ThemeDictionaries>
                 <Style TargetType="TextBlock">
@@ -52,11 +51,11 @@
             Canvas.ZIndex="10">
             <Border
                 x:Name="CollapsedHandlePill"
-                CornerRadius="14"
+                UseLayoutRounding="True"
+                CornerRadius="12"
                 Background="{ThemeResource CollapsedHandleFillBrush}"
-                BorderBrush="{ThemeResource CollapsedHandleStrokeBrush}"
-                BorderThickness="1"
-                Opacity="0.96">
+                BorderThickness="0"
+                Opacity="1">
                 <FontIcon
                     x:Name="CollapsedHandleIcon"
                     FontFamily="Segoe Fluent Icons"

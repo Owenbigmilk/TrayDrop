@@ -391,6 +391,7 @@ namespace TrayDrop.Views
 
             AppearancePage.Visibility = page == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
             HotkeysPage.Visibility = page == "Hotkeys" ? Visibility.Visible : Visibility.Collapsed;
+            LanAccessPage.Visibility = page == "LanAccess" ? Visibility.Visible : Visibility.Collapsed;
             StartupPage.Visibility = page == "Startup" ? Visibility.Visible : Visibility.Collapsed;
             AboutPage.Visibility = page == "About" ? Visibility.Visible : Visibility.Collapsed;
             if (page == "Hotkeys") UpdateHotkeyStatus();
