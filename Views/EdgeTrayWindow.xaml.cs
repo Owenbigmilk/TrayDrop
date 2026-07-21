@@ -80,6 +80,8 @@ namespace TrayDrop.Views
         private const int WmExitSizeMove = 0x0232;
         private const int WmHotkey = 0x0312;
         private const int WmClipboardUpdate = 0x031D;
+        private const uint MonitorDefaultToPrimary = 0x00000001;
+        private const uint MonitorDefaultToNearest = 0x00000002;
         private const int ToggleHotkeyId = 0x5101;
         private const int CopyAllHotkeyId = 0x5102;
         private const int CaptureSelectionHotkeyId = 0x5103;
@@ -124,6 +126,7 @@ namespace TrayDrop.Views
         private readonly DispatcherTimer _dragLeaveTimer;
         private readonly DispatcherTimer _dropConfirmationTimer;
         private readonly DispatcherTimer _dragOutDistanceTimer;
+        private DispatcherTimer? _pointerMonitorTimer;
         private readonly SubclassProc _subclassProc;
         private readonly Visual _traySurfaceVisual;
         private readonly Visual _trayContentVisual;
@@ -231,6 +234,7 @@ namespace TrayDrop.Views
             Closed += (_, _) =>
             {
                 CancelBoundsAnimation();
+                _pointerMonitorTimer?.Stop();
                 UnregisterHotKey(_windowHandle, ToggleHotkeyId);
                 UnregisterHotKey(_windowHandle, CopyAllHotkeyId);
                 UnregisterConfiguredActionHotkeys();
@@ -274,6 +278,15 @@ namespace TrayDrop.Views
                 Interval = TimeSpan.FromMilliseconds(100)
             };
             _dragOutDistanceTimer.Tick += (_, _) => MonitorDragOutDistance();
+
+            // The collapsed edge handle is the entry point on each display. Keep
+            // it on the monitor currently under the pointer, including monitors
+            // with negative coordinates or a different DPI scale.
+            _pointerMonitorTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(120)
+            };
+            _pointerMonitorTimer.Tick += (_, _) => SyncPointerDisplayWhileCollapsed();
         }
 
         private void OnSystemColorValuesChanged(UISettings sender, object args)
@@ -333,6 +346,7 @@ namespace TrayDrop.Views
         public void ShowSurface()
         {
             _isSurfaceHidden = false;
+            _pointerMonitorTimer?.Start();
             Activate();
             SetAlwaysOnTop();
             CaptureTargetWorkArea();
@@ -3812,6 +3826,27 @@ namespace TrayDrop.Views
             return CaptureTargetWorkArea();
         }
 
+        private void SyncPointerDisplayWhileCollapsed()
+        {
+            if (_settings.DisplayStrategy != "Pointer" || _isSurfaceHidden ||
+                _surfaceState != SurfaceState.Collapsed || _isDockDragging ||
+                _isExternalDragActive || !GetCursorPos(out var cursor) ||
+                !TryGetWorkAreaFromPoint(cursor, out var pointerWorkArea))
+            {
+                return;
+            }
+
+            if (_targetWorkArea is NativeRect currentWorkArea &&
+                WorkAreasEqual(currentWorkArea, pointerWorkArea))
+            {
+                return;
+            }
+
+            _targetWorkArea = pointerWorkArea;
+            ApplyCollapsedStateImmediately();
+            SetAlwaysOnTop();
+        }
+
         private NativeRect CaptureTargetWorkArea()
         {
             return _settings.DisplayStrategy == "Pointer" && GetCursorPos(out var cursor)
@@ -3821,49 +3856,61 @@ namespace TrayDrop.Views
 
         private NativeRect CaptureTargetWorkArea(NativePoint cursor)
         {
-            try
+            if (TryGetWorkAreaFromPoint(cursor, out var workArea))
             {
-                var displayArea = DisplayArea.GetFromPoint(
-                    new PointInt32(cursor.X, cursor.Y),
-                    DisplayAreaFallback.Nearest);
-                var workArea = ToNativeRect(displayArea);
                 _targetWorkArea = workArea;
                 return workArea;
             }
-            catch
-            {
-                var workArea = GetPrimaryWorkAreaFallback();
-                _targetWorkArea = workArea;
-                return workArea;
-            }
+
+            return CapturePrimaryWorkArea();
         }
 
         private NativeRect CapturePrimaryWorkArea()
         {
-            try
+            if (TryGetPrimaryWorkArea(out var workArea))
             {
-                var workArea = ToNativeRect(DisplayArea.Primary);
                 _targetWorkArea = workArea;
                 return workArea;
             }
-            catch
-            {
-                var workArea = GetPrimaryWorkAreaFallback();
-                _targetWorkArea = workArea;
-                return workArea;
-            }
+
+            workArea = GetPrimaryWorkAreaFallback();
+            _targetWorkArea = workArea;
+            return workArea;
         }
 
-        private static NativeRect ToNativeRect(DisplayArea displayArea)
+        private static bool TryGetPrimaryWorkArea(out NativeRect workArea)
         {
-            var workArea = displayArea.WorkArea;
-            return new NativeRect
+            var monitor = MonitorFromPoint(default, MonitorDefaultToPrimary);
+            return TryGetMonitorWorkArea(monitor, out workArea);
+        }
+
+        private static bool TryGetWorkAreaFromPoint(NativePoint point, out NativeRect workArea)
+        {
+            var monitor = MonitorFromPoint(point, MonitorDefaultToNearest);
+            return TryGetMonitorWorkArea(monitor, out workArea);
+        }
+
+        private static bool TryGetMonitorWorkArea(nint monitor, out NativeRect workArea)
+        {
+            var monitorInfo = new MonitorInfo
             {
-                Left = workArea.X,
-                Top = workArea.Y,
-                Right = workArea.X + workArea.Width,
-                Bottom = workArea.Y + workArea.Height
+                Size = Marshal.SizeOf<MonitorInfo>()
             };
+
+            if (monitor != 0 && GetMonitorInfo(monitor, ref monitorInfo))
+            {
+                workArea = monitorInfo.WorkArea;
+                return true;
+            }
+
+            workArea = default;
+            return false;
+        }
+
+        private static bool WorkAreasEqual(NativeRect first, NativeRect second)
+        {
+            return first.Left == second.Left && first.Top == second.Top &&
+                   first.Right == second.Right && first.Bottom == second.Bottom;
         }
 
         private static NativeRect GetPrimaryWorkAreaFallback()
@@ -3939,6 +3986,15 @@ namespace TrayDrop.Views
         {
             public int X;
             public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size;
+            public NativeRect Monitor;
+            public NativeRect WorkArea;
+            public uint Flags;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -4038,6 +4094,12 @@ namespace TrayDrop.Views
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool GetCursorPos(out NativePoint lpPoint);
+
+        [DllImport("user32.dll")]
+        private static extern nint MonitorFromPoint(NativePoint point, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo monitorInfo);
 
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
         private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);

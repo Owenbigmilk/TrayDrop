@@ -144,7 +144,8 @@ namespace TrayDrop.Services
 
         private static string SanitizeHotkeyModifiers(string value)
         {
-            return value is "Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift" or "Ctrl+Alt+Shift"
+            return value is "Ctrl" or "Alt" or "Shift" or
+                "Ctrl+Alt" or "Ctrl+Shift" or "Alt+Shift" or "Ctrl+Alt+Shift"
                 ? value
                 : "Ctrl+Alt";
         }

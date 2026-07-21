@@ -163,10 +163,10 @@ namespace TrayDrop.Views
             }
 
             var modifiers = GetPressedModifiers();
-            if (modifiers.Split('+', StringSplitOptions.RemoveEmptyEntries).Length < 2)
+            if (string.IsNullOrEmpty(modifiers))
             {
                 HotkeyStatusInfoBar.Severity = InfoBarSeverity.Error;
-                HotkeyStatusInfoBar.Message = LocalizationService.T("请同时按住至少两个修饰键（Ctrl、Alt、Shift），以免覆盖系统或常用软件快捷键。");
+                HotkeyStatusInfoBar.Message = LocalizationService.T("请按住一个修饰键（Ctrl、Alt 或 Shift）后，再按字母或数字。");
                 return;
             }
 

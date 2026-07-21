@@ -150,7 +150,7 @@
                             <TextBlock x:Name="CopyByIndexPreviewText" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                         <InfoBar x:Name="HotkeyStatusInfoBar" IsOpen="True" IsClosable="False" Severity="Informational" />
-                        <TextBlock Text="点击输入框后，直接按下想使用的组合键。为避免占用系统及常用软件快捷键，需同时按住至少两个修饰键；不支持 Windows 键组合。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="点击输入框后，直接按下想使用的组合键。支持 Ctrl、Alt（左/右 Alt 均可）或 Shift 加字母/数字；不支持 Windows 键组合。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </ScrollViewer>
 

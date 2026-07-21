@@ -11,7 +11,7 @@
   <Identity
     Name="OwenJunweiWen.TrayDrop"
     Publisher="CN=A3B13BF2-E248-4AFB-9E9C-9C171326828D"
-    Version="0.1.5.0" />
+    Version="0.2.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="e86ef17d-2cf7-4aeb-bef3-3cc117ed99ae" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

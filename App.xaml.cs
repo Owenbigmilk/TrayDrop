@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using System;
+using System.Threading;
 using TrayDrop.Services;
 using TrayDrop.Views;
 
@@ -8,6 +9,10 @@ namespace TrayDrop
 {
     public partial class App : Application
     {
+        // A tray utility must have exactly one owner for its edge surface, global
+        // hotkeys, and notification icon. A named mutex also covers launches that
+        // originate outside the packaged activation pipeline.
+        private static Mutex? s_singleInstanceMutex;
         private TrayIconService? _trayIconService;
         private EdgeIndicatorService? _edgeIndicatorService;
         private SettingsWindow? _settingsWindow;
@@ -21,10 +26,12 @@ namespace TrayDrop
         private bool _isDraggingItemsOut;
         private bool _isDockDragActive;
         private bool _isSearchActive;
+        private readonly bool _isPrimaryInstance;
 
         public App()
         {
             InitializeComponent();
+            _isPrimaryInstance = TryAcquireSingleInstance();
             _settingsService = new AppSettingsService();
 
             _collapseTimer = new DispatcherTimer
@@ -36,6 +43,14 @@ namespace TrayDrop
 
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
         {
+            if (!_isPrimaryInstance)
+            {
+                // Do not create a second, independent tray icon/window when the
+                // executable is launched again (for example by a shell shortcut).
+                Exit();
+                return;
+            }
+
             _trayIconService ??= new TrayIconService(
                 DispatcherQueue.GetForCurrentThread(),
                 ShowTrayPreview,
@@ -254,7 +269,48 @@ namespace TrayDrop
             _settingsWindow = null;
             _trayIconService?.Dispose();
             _trayIconService = null;
+            ReleaseSingleInstance();
             Exit();
+        }
+
+        private static bool TryAcquireSingleInstance()
+        {
+            try
+            {
+                s_singleInstanceMutex = new Mutex(
+                    initiallyOwned: true,
+                    name: @"Local\TrayDrop.EdgeSurface.Singleton",
+                    createdNew: out var createdNew);
+                return createdNew;
+            }
+            catch
+            {
+                // If the OS cannot create the mutex, retain the existing startup
+                // behaviour rather than preventing the application from opening.
+                return true;
+            }
+        }
+
+        private static void ReleaseSingleInstance()
+        {
+            if (s_singleInstanceMutex is null)
+            {
+                return;
+            }
+
+            try
+            {
+                s_singleInstanceMutex.ReleaseMutex();
+            }
+            catch (ApplicationException)
+            {
+                // The process did not own the mutex.
+            }
+            finally
+            {
+                s_singleInstanceMutex.Dispose();
+                s_singleInstanceMutex = null;
+            }
         }
     }
 }
