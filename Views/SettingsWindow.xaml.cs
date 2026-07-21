@@ -72,6 +72,10 @@ namespace TrayDrop.Views
             MonitorFileClipboardToggle.IsOn = settings.MonitorFileClipboard;
             CaptureHotkeyTextBox.Text = FormatGesture(settings.CaptureSelectionHotkeyModifiers, settings.CaptureSelectionHotkeyKey);
             CopyByIndexHotkeyTextBox.Text = FormatGesture(settings.CopyByIndexHotkeyModifiers, "1");
+            LanWebDavToggle.IsOn = settings.EnableLanWebDav;
+            LanWebDavPortTextBox.Text = settings.LanWebDavPort.ToString();
+            LanWebDavPasswordTextBox.Text = settings.LanWebDavPassword;
+            UpdateLanWebDavUi();
             UpdateClipboardMonitorUi();
             UpdateIndexHotkeyPreview(settings);
             UpdateHotkeyStatus();
@@ -128,7 +132,34 @@ namespace TrayDrop.Views
             updated.PanelSizePreset = panelSizePreset;
             updated.DisplayStrategy = GetSelectedDisplayStrategy();
             updated.MonitorFileClipboard = MonitorFileClipboardToggle.IsOn;
+            updated.EnableLanWebDav = LanWebDavToggle.IsOn;
+            updated.LanWebDavPort = int.TryParse(LanWebDavPortTextBox.Text, out var port) ? port : 17880;
+            updated.LanWebDavPassword = LanWebDavPasswordTextBox.Text;
             _settingsService.Save(updated);
+        }
+
+        private void OnLanWebDavToggled(object sender, RoutedEventArgs e)
+        {
+            if (!_isInitialized || _isLoading)
+            {
+                return;
+            }
+
+            UpdateLanWebDavUi();
+            SaveCurrentSettings();
+        }
+
+        private void UpdateLanWebDavUi()
+        {
+            if (LanWebDavPortTextBox is null || LanWebDavPasswordTextBox is null || LanWebDavHintText is null)
+            {
+                return;
+            }
+
+            var enabled = LanWebDavToggle.IsOn;
+            LanWebDavPortTextBox.IsEnabled = enabled;
+            LanWebDavPasswordTextBox.IsEnabled = enabled;
+            LanWebDavHintText.Opacity = enabled ? 1 : 0.55;
         }
 
         private void OnHotkeyCaptureGotFocus(object sender, RoutedEventArgs e)

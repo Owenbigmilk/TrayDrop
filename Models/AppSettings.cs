@@ -35,6 +35,12 @@ namespace TrayDrop.Models
 
         public string CopyByIndexHotkeyModifiers { get; set; } = "Ctrl+Alt";
 
+        public bool EnableLanWebDav { get; set; }
+
+        public int LanWebDavPort { get; set; } = 17880;
+
+        public string LanWebDavPassword { get; set; } = string.Empty;
+
         public bool HasSeenFirstRunGuide { get; set; }
 
         public int SettingsWindowLeft { get; set; } = -1;
@@ -65,6 +71,9 @@ namespace TrayDrop.Models
                 CaptureSelectionHotkeyModifiers = CaptureSelectionHotkeyModifiers,
                 CaptureSelectionHotkeyKey = CaptureSelectionHotkeyKey,
                 CopyByIndexHotkeyModifiers = CopyByIndexHotkeyModifiers,
+                EnableLanWebDav = EnableLanWebDav,
+                LanWebDavPort = LanWebDavPort,
+                LanWebDavPassword = LanWebDavPassword,
                 HasSeenFirstRunGuide = HasSeenFirstRunGuide,
                 SettingsWindowLeft = SettingsWindowLeft,
                 SettingsWindowTop = SettingsWindowTop,

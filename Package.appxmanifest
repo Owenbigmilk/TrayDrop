@@ -63,6 +63,7 @@
   </Applications>
 
   <Capabilities>
+    <Capability Name="internetClientServer" />
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>

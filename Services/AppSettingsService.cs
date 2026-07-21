@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
 using TrayDrop.Models;
 using Windows.Storage;
@@ -134,6 +135,11 @@ namespace TrayDrop.Services
                 CaptureSelectionHotkeyModifiers = SanitizeHotkeyModifiers(settings.CaptureSelectionHotkeyModifiers),
                 CaptureSelectionHotkeyKey = SanitizeHotkeyKey(settings.CaptureSelectionHotkeyKey, "S"),
                 CopyByIndexHotkeyModifiers = SanitizeHotkeyModifiers(settings.CopyByIndexHotkeyModifiers),
+                EnableLanWebDav = settings.EnableLanWebDav,
+                LanWebDavPort = Math.Clamp(settings.LanWebDavPort, 1024, 65535),
+                LanWebDavPassword = string.IsNullOrWhiteSpace(settings.LanWebDavPassword)
+                    ? Convert.ToHexString(RandomNumberGenerator.GetBytes(8))
+                    : settings.LanWebDavPassword.Trim(),
                 HasSeenFirstRunGuide = settings.HasSeenFirstRunGuide,
                 SettingsWindowLeft = settings.SettingsWindowLeft,
                 SettingsWindowTop = settings.SettingsWindowTop,

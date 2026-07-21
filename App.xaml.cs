@@ -15,6 +15,7 @@ namespace TrayDrop
         private static Mutex? s_singleInstanceMutex;
         private TrayIconService? _trayIconService;
         private EdgeIndicatorService? _edgeIndicatorService;
+        private LanWebDavService? _lanWebDavService;
         private SettingsWindow? _settingsWindow;
         private WelcomeWindow? _welcomeWindow;
         private readonly AppSettingsService _settingsService;
@@ -50,6 +51,8 @@ namespace TrayDrop
                 Exit();
                 return;
             }
+
+            _lanWebDavService ??= new LanWebDavService(_settingsService);
 
             _trayIconService ??= new TrayIconService(
                 DispatcherQueue.GetForCurrentThread(),
@@ -269,6 +272,8 @@ namespace TrayDrop
             _settingsWindow = null;
             _trayIconService?.Dispose();
             _trayIconService = null;
+            _lanWebDavService?.Dispose();
+            _lanWebDavService = null;
             ReleaseSingleInstance();
             Exit();
         }

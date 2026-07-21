@@ -109,6 +109,21 @@
                                 <ComboBoxItem Content="自定义（拖拽调整）" Tag="Custom" />
                             </ComboBox>
                         </StackPanel>
+                        <StackPanel Spacing="8">
+                            <ToggleSwitch
+                                x:Name="LanWebDavToggle"
+                                Header="允许局域网通过浏览器或 WebDAV 访问暂存文件"
+                                OffContent="关闭"
+                                OnContent="开启"
+                                Toggled="OnLanWebDavToggled" />
+                            <TextBox x:Name="LanWebDavPortTextBox" Header="端口" TextChanged="OnSettingChanged" />
+                            <TextBox x:Name="LanWebDavPasswordTextBox" Header="访问密码" TextChanged="OnSettingChanged" />
+                            <TextBlock
+                                x:Name="LanWebDavHintText"
+                                Text="同一局域网内使用 http://电脑局域网 IP:端口/tray/ 访问。浏览器可浏览和下载；文件管理器请选择 WebDAV，并使用任意用户名和上方密码。服务仅提供只读访问。"
+                                TextWrapping="Wrap"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
                         <Button Content="恢复默认设置" HorizontalAlignment="Left" Click="OnResetClicked" />
                     </StackPanel>
                 </ScrollViewer>
