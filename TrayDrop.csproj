@@ -80,7 +80,10 @@
     <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
     <AppxBundle>Auto</AppxBundle>
-    <AppxBundlePlatforms>x86|x64</AppxBundlePlatforms>
+    <!-- Keep the Store bundle architecture list aligned with Platforms and
+         RuntimeIdentifiers so ARM64 can be selected in Partner Center. -->
+    <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>
+
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     <GenerateTemporaryStoreCertificate>True</GenerateTemporaryStoreCertificate>
     <DefaultLanguage>zh-Hans</DefaultLanguage>
