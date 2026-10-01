@@ -520,6 +520,15 @@
                                                     CornerRadius="10"
                                                     Background="{ThemeResource AccentFillColorTertiaryBrush}"
                                                     IsHitTestVisible="False"
+                                                    Opacity="0.22"
+                                                    Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                                <Border
+                                                    Grid.ColumnSpan="4"
+                                                    Margin="-6"
+                                                    CornerRadius="10"
+                                                    Background="{ThemeResource AccentFillColorTertiaryBrush}"
+                                                    IsHitTestVisible="False"
                                                     Opacity="{Binding SelectionOverlayOpacity}" />
 
                                                 <Grid
