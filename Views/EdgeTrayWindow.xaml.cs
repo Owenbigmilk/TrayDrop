@@ -2092,6 +2092,22 @@ namespace TrayDrop.Views
             ShowUserMessage(LocalizationService.F("已从托盘删除 {0} 个项目", selectedItems.Count), InfoBarSeverity.Success);
         }
 
+        private async void OnTogglePinClicked(object sender, RoutedEventArgs e)
+        {
+            var item = GetItemFromSender(sender);
+            if (item is null)
+            {
+                return;
+            }
+
+            item.IsPinned = !item.IsPinned;
+            UpdateItemsView();
+            await SaveTrayItemsAsync();
+            ShowUserMessage(
+                item.IsPinned ? LocalizationService.T("已固定到顶部") : LocalizationService.T("已取消固定"),
+                InfoBarSeverity.Success);
+        }
+
         private async void OnPreviewItemClicked(object sender, RoutedEventArgs e)
         {
             var item = GetItemFromSender(sender);
@@ -2367,6 +2383,7 @@ namespace TrayDrop.Views
         private async void OnTrayItemsDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
         {
             CommitVisibleOrderToMaster();
+            UpdateItemsView();
             NormalizeCustomOrder();
             _isInternalReorderInProgress = false;
             DisarmInternalReorder();
@@ -2848,7 +2865,9 @@ namespace TrayDrop.Views
             var rows = new List<object>();
             if (_sortMode == "Type")
             {
+                rows.AddRange(visible.Where(item => item.IsPinned));
                 foreach (var group in visible
+                    .Where(item => !item.IsPinned)
                     .GroupBy(GetItemCategory)
                     .OrderBy(group => GetTypeGroupDisplayName(group.Key), StringComparer.CurrentCulture))
                 {
@@ -2921,7 +2940,7 @@ namespace TrayDrop.Views
 
         private List<TrayItem> ApplyCurrentSort(IEnumerable<TrayItem> items)
         {
-            return _sortMode switch
+            var sorted = _sortMode switch
             {
                 "Newest" => items.OrderByDescending(item => item.AddedAt).ToList(),
                 "Oldest" => items.OrderBy(item => item.AddedAt).ToList(),
@@ -2932,6 +2951,8 @@ namespace TrayDrop.Views
                 "Alphabetical" => items.OrderBy(item => item, TrayItemNameComparer.Instance).ToList(),
                 _ => items.ToList()
             };
+
+            return sorted.OrderByDescending(item => item.IsPinned).ToList();
         }
 
         private static string GetItemCategory(TrayItem item)
@@ -2997,7 +3018,7 @@ namespace TrayDrop.Views
             {
                 var ordered = _visibleTrayItems.ToList();
                 _trayItems.Clear();
-                foreach (var item in ordered)
+                foreach (var item in ordered.OrderByDescending(item => item.IsPinned))
                 {
                     _trayItems.Add(item);
                 }

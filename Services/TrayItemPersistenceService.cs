@@ -79,7 +79,8 @@ namespace TrayDrop.Services
                 IconGlyph = item.IconGlyph,
                 AddedAt = item.AddedAt,
                 CustomOrderIndex = item.CustomOrderIndex,
-                IsMissing = item.IsMissing
+                IsMissing = item.IsMissing,
+                IsPinned = item.IsPinned
             }).ToList();
 
             await _writeGate.WaitAsync().ConfigureAwait(false);
@@ -147,6 +148,7 @@ namespace TrayDrop.Services
                         AddedAt = record.AddedAt == default ? DateTimeOffset.Now : record.AddedAt,
                         CustomOrderIndex = items.Count,
                         IsMissing = isMissing,
+                        IsPinned = record.IsPinned,
                         IsSelected = false
                     });
                 }
@@ -172,6 +174,7 @@ namespace TrayDrop.Services
             public DateTimeOffset AddedAt { get; set; }
             public int CustomOrderIndex { get; set; }
             public bool IsMissing { get; set; }
+            public bool IsPinned { get; set; }
         }
     }
 }

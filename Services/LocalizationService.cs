@@ -38,7 +38,7 @@ namespace TrayDrop.Services
             ["更多操作"] = "More actions", ["删除所选项目"] = "Delete selected items", ["导出为 ZIP 压缩包"] = "Export as ZIP", ["导出到文件夹"] = "Export to folder",
             ["搜索 TrayDrop 中的文件"] = "Search files in TrayDrop", ["关闭搜索"] = "Close search", ["全选"] = "Select all", ["取消选择"] = "Clear selection", ["清除筛选"] = "Clear filter", ["清除搜索"] = "Clear search",
             ["无内容"] = "No items", ["将文件拖拽至此处以暂存至 TrayDrop"] = "Drag files here to keep them temporarily in TrayDrop.", ["展开或收起此文件类型"] = "Expand or collapse this file type",
-            ["预览"] = "Preview", ["打开"] = "Open", ["打开所在位置"] = "Open file location", ["复制路径"] = "Copy path", ["拖拽排序"] = "Drag to reorder", ["选择项目"] = "Select item", ["关闭预览"] = "Close preview",
+            ["预览"] = "Preview", ["打开"] = "Open", ["打开所在位置"] = "Open file location", ["复制路径"] = "Copy path", ["固定"] = "Pin", ["取消固定"] = "Unpin", ["已固定到顶部"] = "Pinned to the top", ["已取消固定"] = "Unpinned", ["拖拽排序"] = "Drag to reorder", ["选择项目"] = "Select item", ["关闭预览"] = "Close preview",
             ["把文件拖到屏幕边缘的浮标，即可临时暂存。\n需要使用时，悬停打开托盘，再拖出到目标位置。"] = "Drag files to the edge handle to keep them temporarily.\nWhen needed, hover to open the tray and drag them to the destination.", ["开始探索"] = "Get started",
             ["显示 TrayDrop"] = "Show TrayDrop", ["隐藏 TrayDrop"] = "Hide TrayDrop", ["退出"] = "Exit",
             ["快捷键已启用"] = "Keyboard shortcuts are enabled", ["列表数据损坏，已自动重置"] = "Tray list data was corrupted and has been reset", ["部分暂存项目无法恢复"] = "Some tray items could not be restored", ["无法恢复暂存列表"] = "Unable to restore the tray list",

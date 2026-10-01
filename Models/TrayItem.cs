@@ -11,6 +11,7 @@ namespace TrayDrop.Models
         private bool _canMoveUp;
         private bool _canMoveDown;
         private bool _isMissing;
+        private bool _isPinned;
         private bool _isSelected;
         private ImageSource? _thumbnailSource;
 
@@ -31,6 +32,24 @@ namespace TrayDrop.Models
         public int CustomOrderIndex { get; set; }
 
         public bool IsFolder { get; set; }
+
+        public bool IsPinned
+        {
+            get => _isPinned;
+            set
+            {
+                if (SetField(ref _isPinned, value))
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PinActionText)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanBeAutomaticallyCleaned)));
+                }
+            }
+        }
+
+        public string PinActionText => LocalizationService.T(IsPinned ? "取消固定" : "固定");
+
+        // Automatic retention policies must always leave pinned items untouched.
+        public bool CanBeAutomaticallyCleaned => !IsPinned;
 
         public bool IsMissing
         {

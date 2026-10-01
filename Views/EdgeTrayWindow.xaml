@@ -485,6 +485,15 @@
                                                         FontFamily="Microsoft YaHei UI" />
                                                     <MenuFlyoutSeparator />
                                                     <MenuFlyoutItem
+                                                        Text="{Binding PinActionText}"
+                                                        Tag="{Binding Id}"
+                                                        Click="OnTogglePinClicked"
+                                                        FontFamily="Microsoft YaHei UI">
+                                                        <MenuFlyoutItem.Icon>
+                                                            <FontIcon Glyph="&#xE718;" />
+                                                        </MenuFlyoutItem.Icon>
+                                                    </MenuFlyoutItem>
+                                                    <MenuFlyoutItem
                                                         Text="{Binding SelectionActionText}"
                                                         Tag="{Binding Id}"
                                                         Click="OnToggleSelectionClicked"
@@ -555,11 +564,18 @@
                                                             MaxLines="2"
                                                             TextTrimming="CharacterEllipsis"
                                                             TextWrapping="Wrap" />
-                                                        <TextBlock
-                                                            Text="{Binding AddedAtText}"
-                                                            FontSize="11"
-                                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                            TextTrimming="CharacterEllipsis" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <FontIcon
+                                                                FontSize="11"
+                                                                Glyph="&#xE718;"
+                                                                Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                            <TextBlock
+                                                                Text="{Binding AddedAtText}"
+                                                                FontSize="11"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
                                                         <TextBlock
                                                             Text="{Binding MissingStatusText}"
                                                             FontSize="11"
