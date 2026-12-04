@@ -106,10 +106,10 @@ namespace TrayDrop.Views
         private const int SwpNoActivate = 0x0010;
         private const int SwpShowWindow = 0x0040;
         private const int SwpFrameChanged = 0x0020;
-        private const long WsThickFrame = 0x00040000L;
-        private const long WsCaption = 0x00C00000L;
-        private const long WsExToolWindow = 0x00000080L;
-        private const long WsExAppWindow = 0x00040000L;
+        private const int WsThickFrame = 0x00040000;
+        private const int WsCaption = 0x00C00000;
+        private const int WsExToolWindow = 0x00000080;
+        private const int WsExAppWindow = 0x00040000;
         private const long HwndTopmostValue = -1;
 
         private static readonly nint HwndTopmost = new(HwndTopmostValue);
@@ -1225,7 +1225,7 @@ namespace TrayDrop.Views
 
         private void ApplyResizableFrameStyle(bool expanded)
         {
-            var style = GetWindowLongPtr(_windowHandle, GwlStyle).ToInt64();
+            var style = GetWindowLong(_windowHandle, GwlStyle);
             var updatedStyle = expanded ? style | WsThickFrame : style & ~WsThickFrame;
             updatedStyle &= ~WsCaption;
             if (updatedStyle == style)
@@ -1234,7 +1234,7 @@ namespace TrayDrop.Views
                 return;
             }
 
-            SetWindowLongPtr(_windowHandle, GwlStyle, new nint(updatedStyle));
+            SetWindowLong(_windowHandle, GwlStyle, updatedStyle);
             SetWindowPos(
                 _windowHandle,
                 0,
@@ -1288,10 +1288,10 @@ namespace TrayDrop.Views
 
         private void HideFromTaskbar()
         {
-            var extendedStyle = GetWindowLongPtr(_windowHandle, GwlExStyle).ToInt64();
+            var extendedStyle = GetWindowLong(_windowHandle, GwlExStyle);
             extendedStyle &= ~WsExAppWindow;
             extendedStyle |= WsExToolWindow;
-            SetWindowLongPtr(_windowHandle, GwlExStyle, new nint(extendedStyle));
+            SetWindowLong(_windowHandle, GwlExStyle, extendedStyle);
         }
 
         private void OnTrayFlyoutOpened(object sender, object e)
@@ -4111,11 +4111,11 @@ namespace TrayDrop.Views
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo monitorInfo);
 
-        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
-        private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong(nint hWnd, int nIndex);
 
-        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
-        private static extern nint SetWindowLongPtr(nint hWnd, int nIndex, nint dwNewLong);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong(nint hWnd, int nIndex, int dwNewLong);
 
         [DllImport("dwmapi.dll", SetLastError = true)]
         private static extern int DwmSetWindowAttribute(
