@@ -21,4 +21,4 @@ First open-source GitHub release of TrayDrop, a Windows edge tray for staging an
 
 Choose an architecture above, then run the setup EXE or extract the entire ZIP and run `TrayDrop.exe`. Windows 10 version 1809 or later is required. The downloads are unsigned and include the runtimes. The in-app startup switch is available in the Microsoft Store edition.
 
-[User guide](https://github.com/Owenbigmilk/TrayDrop/blob/master/README.md) · [English documentation](https://github.com/Owenbigmilk/TrayDrop/blob/master/docs/README.en.md) · [Report an issue](https://github.com/Owenbigmilk/TrayDrop/issues)
+[User guide](https://github.com/OwenAjitama/TrayDrop/blob/master/README.md) · [English documentation](https://github.com/OwenAjitama/TrayDrop/blob/master/docs/README.en.md) · [Report an issue](https://github.com/OwenAjitama/TrayDrop/issues)
