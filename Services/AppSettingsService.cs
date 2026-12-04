@@ -3,7 +3,6 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using TrayDrop.Models;
-using Windows.Storage;
 using Windows.System;
 
 namespace TrayDrop.Services
@@ -14,7 +13,7 @@ namespace TrayDrop.Services
 
         public AppSettingsService()
         {
-            var settingsDirectory = ApplicationData.Current.LocalFolder.Path;
+            var settingsDirectory = AppDataDirectory.Path;
             Directory.CreateDirectory(settingsDirectory);
             _settingsPath = Path.Combine(settingsDirectory, "settings.json");
             TryMigrateLegacySettings(_settingsPath);

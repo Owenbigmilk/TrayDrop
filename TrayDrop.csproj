@@ -12,17 +12,23 @@
     <WinUISDKReferences>false</WinUISDKReferences>
     <EnableMsixTooling>true</EnableMsixTooling>
     <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\FileTray.ico</ApplicationIcon>
+    <Version>0.2.1</Version>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;portfolio/**;docs/**;scripts/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(WindowsPackageType)' == 'None'">
+    <DefineConstants>$(DefineConstants);TRAYDROP_UNPACKAGED</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <None Remove="Assets\FileTray.ico" />
     <!-- Legacy assets kept in the repository for history, but excluded from MSIX. -->
     <None Remove="Assets\LockScreenLogo.scale-200.png" />
     <None Remove="Assets\StoreLogo.backup.png" />
     <Content Remove="Assets\LockScreenLogo.scale-200.png" />
     <Content Remove="Assets\StoreLogo.backup.png" />
-    <Content Update="Assets\FileTray.ico">
+    <None Update="Assets\FileTray.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -73,13 +79,13 @@
     <!-- Reflection-based JSON persistence must remain intact in Store builds. -->
     <PublishTrimmed>False</PublishTrimmed>
     <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
-    <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
+    <AppxPackageSigningEnabled Condition="'$(WindowsPackageType)' != 'None'">True</AppxPackageSigningEnabled>
     <PackageCertificateThumbprint>FA7898261855565B285171858197E5AC54A4B615</PackageCertificateThumbprint>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
-    <AppxBundle>Auto</AppxBundle>
+    <AppxBundle Condition="'$(WindowsPackageType)' != 'None'">Auto</AppxBundle>
     <!-- Keep the Store bundle architecture list aligned with Platforms and
          RuntimeIdentifiers so ARM64 can be selected in Partner Center. -->
     <AppxBundlePlatforms>x86|x64|arm64</AppxBundlePlatforms>

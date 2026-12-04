@@ -6,7 +6,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using TrayDrop.Models;
-using Windows.Storage;
 
 namespace TrayDrop.Services
 {
@@ -22,7 +21,7 @@ namespace TrayDrop.Services
 
         public TrayItemPersistenceService()
         {
-            var localFolderPath = ApplicationData.Current.LocalFolder.Path;
+            var localFolderPath = AppDataDirectory.Path;
             Directory.CreateDirectory(localFolderPath);
             _itemsPath = Path.Combine(localFolderPath, "tray-items.json");
         }
