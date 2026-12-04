@@ -2,7 +2,7 @@
 <h1 align="center">TrayDrop 暂寄</h1>
 <p align="center">拖进屏幕边缘，随时取用。为跨窗口拖放准备的 Windows 文件暂存栏。</p>
 <p align="center">
-  <a href="https://github.com/Owenbigmilk/TrayDrop/releases/latest"><strong>下载 Windows 版</strong></a> ·
+  <a href="https://github.com/OwenAjitama/TrayDrop/releases/latest"><strong>下载 Windows 版</strong></a> ·
   <a href="https://apps.microsoft.com/detail/9nv3dfq8d914">Microsoft Store</a> ·
   <a href="docs/README.en.md">English</a> ·
   <a href="LICENSE">MIT</a>
@@ -16,7 +16,7 @@
 
 ## 安装
 
-支持 Windows 10 1809（内部版本 17763）及更新版本，包括 Windows 11。在 **设置 → 系统 → 关于 → 系统类型** 中查看处理器架构，再到 [GitHub Releases](https://github.com/Owenbigmilk/TrayDrop/releases/latest) 选取相应文件。
+支持 Windows 10 1809（内部版本 17763）及更新版本，包括 Windows 11。在 **设置 → 系统 → 关于 → 系统类型** 中查看处理器架构，再到 [GitHub Releases](https://github.com/OwenAjitama/TrayDrop/releases/latest) 选取相应文件。
 
 | 架构 | 适用电脑 | 下载文件 |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ TrayDrop 使用 **C#、.NET 8 和 WinUI 3**。界面在 [Views](Views/)，设置
 在 Windows 上安装 .NET 8 或更新版本的 SDK，以及 [Inno Setup 6.5+](https://jrsoftware.org/isinfo.php)。克隆后在 PowerShell 中运行：
 
 ```powershell
-git clone https://github.com/Owenbigmilk/TrayDrop.git
+git clone https://github.com/OwenAjitama/TrayDrop.git
 cd TrayDrop
 .\scripts\Build-Release.ps1 -Architecture x64 -InnoCompiler 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
@@ -54,6 +54,6 @@ cd TrayDrop
 
 ## 反馈
 
-可通过 [GitHub Issues](https://github.com/Owenbigmilk/TrayDrop/issues) 报告问题。请附上 Windows 版本、TrayDrop 版本、安装类型和复现步骤，提交截图前请检查文件名和路径。
+可通过 [GitHub Issues](https://github.com/OwenAjitama/TrayDrop/issues) 报告问题。请附上 Windows 版本、TrayDrop 版本、安装类型和复现步骤，提交截图前请检查文件名和路径。
 
 TrayDrop 由 Owen Junwei Wen 开发，采用 [MIT 许可证](LICENSE)。
